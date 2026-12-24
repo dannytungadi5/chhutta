@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chhutta — the money that leaves without asking</title>
+<link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="coin" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0f6b3e"/><circle cx="20" cy="4" r="5.5" fill="#f7f3e8"/></svg>
+    <span class="word">Chhutta</span>
+  </div>
+  <p class="tag">The money that leaves without asking.</p>
+</header>
+
+<main>
+  <section class="input">
+    <label for="sms">Paste your bank messages</label>
+    <p class="hint">Any messages that mention a debit, from the last three months. Nothing leaves your browser.</p>
+    <textarea id="sms" spellcheck="false" placeholder="Rs.199.00 debited from A/c XX4412 on 03-12-26 to NETFLIX via UPI..."></textarea>
+    <div class="row">
+      <button id="sample" class="ghost" type="button">Use a sample</button>
+      <button id="read" class="ghost" type="button" title="Speak your messages instead of typing">Read them aloud</button>
+      <button id="go" class="primary" type="button">Find the leaks</button>
+    </div>
+    <p id="note" class="note" hidden></p>
+  </section>
+
+  <section id="result" class="result" hidden>
+    <div class="headline">
+      <span class="big" id="total">₹0</span>
+      <span class="per">a month</span>
+      <p id="sub" class="sub"></p>
+    </div>
+
+    <div id="cancels" class="cards"></div>
+    <div id="moves" class="cards"></div>
+
+    <div id="committed" class="committed" hidden>
+      <h3>Bills you chose</h3>
+      <p class="hint">Recurring, but not a leak. We leave these alone.</p>
+      <ul id="committedList"></ul>
+    </div>
+
+    <div class="limits">
+      <h3>What Chhutta does not do</h3>
+      <ul>
+        <li>It does not cancel anything for you. It writes the message and sets the reminder.</li>
+        <li>It cannot see your account. It only reads what you paste or say here.</li>
+        <li>It is not financial advice.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Runs in your browser. Nothing is uploaded.</span>
+</footer>
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>
