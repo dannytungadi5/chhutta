@@ -1,0 +1,194 @@
+[
+  {
+    "id": "clean-month",
+    "note": "Ordinary month, nothing recurring. Should find nothing.",
+    "expected": {
+      "leaks": [],
+      "committed": []
+    },
+    "sms": [
+      "Rs.1,240.00 debited from A/c XX4412 on 04-10-26 to BIGBASKET via UPI. Ref 889120.",
+      "Rs.500.00 debited from A/c XX4412 on 09-10-26 to INDIAN OIL via UPI. Ref 889341.",
+      "Rs.320.00 debited from A/c XX4412 on 12-10-26 to APOLLO PHARMACY via UPI. Ref 889552.",
+      "Rs.180.00 debited from A/c XX4412 on 18-10-26 to SWIGGY via UPI. Ref 889771.",
+      "Rs.45,000.00 credited to A/c XX4412 on 01-10-26 towards salary. Ref 888001.",
+      "Rs.150.00 debited from A/c XX4412 on 22-10-26 to RAHUL SHARMA via UPI. Ref 889902.",
+      "Refund of Rs.320.00 credited to A/c XX4412 on 14-10-26 from APOLLO PHARMACY."
+    ]
+  },
+  {
+    "id": "three-subs",
+    "note": "Three monthly subscriptions, each charged once a month for three months.",
+    "expected": {
+      "leaks": [
+        "netflix",
+        "spotify",
+        "google one"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.199.00 debited from A/c XX4412 on 03-10-26 to NETFLIX via UPI. Ref 771001.",
+      "Rs.119.00 debited from A/c XX4412 on 07-10-26 to SPOTIFY via UPI. Ref 771002.",
+      "Rs.210.00 debited from A/c XX4412 on 11-10-26 to GOOGLE ONE via UPI. Ref 771003.",
+      "Rs.199.00 debited from A/c XX4412 on 03-11-26 to NETFLIX via UPI. Ref 771101.",
+      "Rs.119.00 debited from A/c XX4412 on 07-11-26 to SPOTIFY via UPI. Ref 771102.",
+      "Rs.210.00 debited from A/c XX4412 on 11-11-26 to GOOGLE ONE via UPI. Ref 771103.",
+      "Rs.199.00 debited from A/c XX4412 on 03-12-26 to NETFLIX via UPI. Ref 771201.",
+      "Rs.119.00 debited from A/c XX4412 on 07-12-26 to SPOTIFY via UPI. Ref 771202.",
+      "Rs.210.00 debited from A/c XX4412 on 11-12-26 to GOOGLE ONE via UPI. Ref 771203."
+    ]
+  },
+  {
+    "id": "trial-to-paid",
+    "note": "A two rupee trial that turns into a full price charge six days later.",
+    "expected": {
+      "leaks": [
+        "hotstar"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.2.00 debited from A/c XX4412 on 02-12-26 to HOTSTAR via UPI. Ref 661001.",
+      "Rs.299.00 debited from A/c XX4412 on 08-12-26 to HOTSTAR via UPI. Ref 661002."
+    ]
+  },
+  {
+    "id": "fee-creep",
+    "note": "Same merchant, price quietly rises.",
+    "expected": {
+      "leaks": [
+        "jio"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.239.00 debited from A/c XX4412 on 05-10-26 to JIO via UPI. Ref 551001.",
+      "Rs.239.00 debited from A/c XX4412 on 05-11-26 to JIO via UPI. Ref 551002.",
+      "Rs.269.00 debited from A/c XX4412 on 05-12-26 to JIO via UPI. Ref 551003."
+    ]
+  },
+  {
+    "id": "upcoming-mandate",
+    "note": "Only a pre-debit notice, no history yet. The notice itself is the evidence.",
+    "expected": {
+      "leaks": [
+        "cult fit"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.1,499.00 will be debited from A/c XX4412 on 02-01-27 towards CULT FIT AUTOPAY as per your mandate. To cancel, use the app.",
+      "Rs.240.00 debited from A/c XX4412 on 12-12-26 to ZEPTO via UPI. Ref 441002."
+    ]
+  },
+  {
+    "id": "committed-bills",
+    "note": "Recurring but chosen: rent, insurance, school fees. Must not be flagged.",
+    "expected": {
+      "leaks": [],
+      "committed": [
+        "suresh landlord",
+        "lic insurance",
+        "green valley school"
+      ]
+    },
+    "sms": [
+      "Rs.15,000.00 debited from A/c XX4412 on 01-10-26 to SURESH LANDLORD via UPI. Ref 331001.",
+      "Rs.15,000.00 debited from A/c XX4412 on 01-11-26 to SURESH LANDLORD via UPI. Ref 331002.",
+      "Rs.15,000.00 debited from A/c XX4412 on 01-12-26 to SURESH LANDLORD via UPI. Ref 331003.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-10-26 to LIC INSURANCE via UPI. Ref 331011.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-11-26 to LIC INSURANCE via UPI. Ref 331012.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-12-26 to LIC INSURANCE via UPI. Ref 331013.",
+      "Rs.3,500.00 debited from A/c XX4412 on 05-10-26 to GREEN VALLEY SCHOOL via UPI. Ref 331021.",
+      "Rs.3,500.00 debited from A/c XX4412 on 05-11-26 to GREEN VALLEY SCHOOL via UPI. Ref 331022.",
+      "Rs.3,500.00 debited from A/c XX4412 on 05-12-26 to GREEN VALLEY SCHOOL via UPI. Ref 331023."
+    ]
+  },
+  {
+    "id": "messy",
+    "note": "Junk lines, credits, refunds and one real leak mixed in.",
+    "expected": {
+      "leaks": [
+        "zee5"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Dear customer, your OTP is 448192. Do not share it with anyone.",
+      "Your A/c XX4412 is debited by Rs.99.00 on 06-11-26 towards ZEE5 subscription.",
+      "Your A/c XX4412 is debited by Rs.99.00 on 06-12-26 towards ZEE5 subscription.",
+      "Rs.2,000.00 credited to A/c XX4412 on 15-11-26 from AMAZON refund.",
+      "Bill payment of Rs.1,100.00 successful for Airtel postpaid.",
+      "You have received Rs.500.00 from PRIYA via UPI."
+    ]
+  },
+  {
+    "id": "mixed-real",
+    "note": "A realistic household: rent, two subscriptions, a weekly milk bill.",
+    "expected": {
+      "leaks": [
+        "netflix"
+      ],
+      "committed": [
+        "rakesh landlord",
+        "amul milk"
+      ]
+    },
+    "sms": [
+      "Rs.18,000.00 debited from A/c XX4412 on 01-10-26 to RAKESH LANDLORD via UPI. Ref 221001.",
+      "Rs.18,000.00 debited from A/c XX4412 on 01-11-26 to RAKESH LANDLORD via UPI. Ref 221002.",
+      "Rs.18,000.00 debited from A/c XX4412 on 01-12-26 to RAKESH LANDLORD via UPI. Ref 221003.",
+      "Rs.649.00 debited from A/c XX4412 on 09-10-26 to NETFLIX via UPI. Ref 221011.",
+      "Rs.649.00 debited from A/c XX4412 on 09-11-26 to NETFLIX via UPI. Ref 221012.",
+      "Rs.649.00 debited from A/c XX4412 on 09-12-26 to NETFLIX via UPI. Ref 221013.",
+      "Rs.350.00 debited from A/c XX4412 on 02-12-26 to AMUL MILK via UPI. Ref 221021.",
+      "Rs.350.00 debited from A/c XX4412 on 09-12-26 to AMUL MILK via UPI. Ref 221022.",
+      "Rs.350.00 debited from A/c XX4412 on 16-12-26 to AMUL MILK via UPI. Ref 221023.",
+      "Rs.350.00 debited from A/c XX4412 on 23-12-26 to AMUL MILK via UPI. Ref 221024."
+    ]
+  },
+  {
+    "id": "noise-only",
+    "note": "No debits at all. Should find nothing and say so.",
+    "expected": {
+      "leaks": [],
+      "committed": []
+    },
+    "sms": [
+      "Your OTP for login is 991122.",
+      "Rs.5,000.00 credited to A/c XX4412 on 20-12-26 from SALARY.",
+      "Dear customer, your account statement is ready."
+    ]
+  },
+  {
+    "id": "demo-household",
+    "note": "The sample used on the page and in the video. Three leaks, one upcoming charge, two committed bills.",
+    "expected": {
+      "leaks": [
+        "netflix",
+        "spotify",
+        "cult fit"
+      ],
+      "committed": [
+        "rakesh landlord",
+        "lic insurance"
+      ]
+    },
+    "sms": [
+      "Rs.18,000.00 debited from A/c XX4412 on 01-10-26 to RAKESH LANDLORD via UPI. Ref 991001.",
+      "Rs.18,000.00 debited from A/c XX4412 on 01-11-26 to RAKESH LANDLORD via UPI. Ref 991002.",
+      "Rs.18,000.00 debited from A/c XX4412 on 01-12-26 to RAKESH LANDLORD via UPI. Ref 991003.",
+      "Rs.649.00 debited from A/c XX4412 on 09-10-26 to NETFLIX via UPI. Ref 991011.",
+      "Rs.649.00 debited from A/c XX4412 on 09-11-26 to NETFLIX via UPI. Ref 991012.",
+      "Rs.649.00 debited from A/c XX4412 on 09-12-26 to NETFLIX via UPI. Ref 991013.",
+      "Rs.119.00 debited from A/c XX4412 on 07-10-26 to SPOTIFY via UPI. Ref 991021.",
+      "Rs.119.00 debited from A/c XX4412 on 07-11-26 to SPOTIFY via UPI. Ref 991022.",
+      "Rs.119.00 debited from A/c XX4412 on 07-12-26 to SPOTIFY via UPI. Ref 991023.",
+      "Rs.1,499.00 will be debited from A/c XX4412 on 02-01-27 towards CULT FIT AUTOPAY as per your mandate. To cancel, use the app.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-10-26 to LIC INSURANCE via UPI. Ref 991031.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-11-26 to LIC INSURANCE via UPI. Ref 991032.",
+      "Rs.1,240.00 debited from A/c XX4412 on 10-12-26 to LIC INSURANCE via UPI. Ref 991033."
+    ]
+  }
+]
