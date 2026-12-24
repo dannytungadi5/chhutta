@@ -1,0 +1,11 @@
+{
+  "name": "chhutta",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Find the money that leaves without asking.",
+  "scripts": {
+    "eval": "node eval/run.mjs",
+    "eval:wrong": "node eval/wrongmodel.mjs"
+  }
+}
