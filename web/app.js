@@ -1,23 +1,55 @@
 import { parseStatements } from '/core/parse.js';
 import { detectCandidates, findDateClash } from '/core/detect.js';
 import { decide } from '/core/decide.js';
-import { buildPlan, rupees } from '/core/plan.js';
+import { buildPlan, rupees, pretty } from '/core/plan.js';
 import { createRecorder } from '/web/recorder.js';
 
 const $ = (id) => document.getElementById(id);
+const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function inr(n) {
+  return '\u20b9' + Math.round(n).toLocaleString('en-IN');
+}
+
+// The number climbs from zero to the real total, then lands on the exact value.
+// A timer guarantees the exact number even if animation frames stop arriving.
+function countUp(el, target, duration = 620) {
+  const final = inr(target);
+  if (REDUCE) {
+    el.textContent = final;
+    return;
+  }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    el.textContent = final;
+  };
+  const start = performance.now();
+  const step = (now) => {
+    if (done) return;
+    const t = Math.min(1, (now - start) / duration);
+    el.textContent = inr(target * (1 - Math.pow(1 - t, 3)));
+    if (t < 1) requestAnimationFrame(step);
+    else finish();
+  };
+  requestAnimationFrame(step);
+  setTimeout(finish, duration + 120);
+}
+
+const setRead = (text) => {
+  const label = els.read.querySelector('.lbl');
+  if (label) label.textContent = text;
+  else els.read.textContent = text;
+};
+
+const page = document.querySelector('.page');
+
 const els = {
   sms: $('sms'), go: $('go'), sample: $('sample'), read: $('read'), note: $('note'),
   result: $('result'), total: $('total'), sub: $('sub'), cancels: $('cancels'),
   moves: $('moves'), committed: $('committed'), committedList: $('committedList'),
 };
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function pretty(iso) {
-  if (!iso) return '';
-  const [y, mo, d] = iso.split('-').map(Number);
-  return `${d} ${MONTHS[mo - 1]} ${y}`;
-}
 
 async function loadSample() {
   const res = await fetch('/fixtures/statements.json');
@@ -37,7 +69,7 @@ els.sample.addEventListener('click', () => {
 const recorder = createRecorder({
   onText: (text) => {
     els.sms.value = (els.sms.value ? els.sms.value + '\n' : '') + text;
-    els.read.textContent = 'Read them aloud';
+    setRead('Read aloud');
   },
   onState: (state, message) => {
     els.note.hidden = false;
@@ -51,12 +83,12 @@ const recorder = createRecorder({
 els.read.addEventListener('click', async () => {
   if (recorder.isRecording()) {
     recorder.stop();
-    els.read.textContent = 'Read them aloud';
+    setRead('Read aloud');
     return;
   }
   try {
     await recorder.start();
-    els.read.textContent = 'Stop recording';
+    setRead('Stop');
   } catch (err) {
     els.note.hidden = false;
     els.note.textContent = 'No microphone, or speech input is off in this build. Paste your messages instead.';
@@ -86,13 +118,27 @@ function explanationsFor(flagged) {
 
 function render(plan, chargeCount) {
   els.result.hidden = false;
-  els.total.textContent = rupees(plan.monthlyTotal);
+  // One column until there is something to show; two columns from here on.
+  page.classList.add('has-result');
+  countUp(els.total, plan.monthlyTotal);
   els.sub.textContent = plan.cancels.length
     ? `${plan.cancels.length} leaks found in ${chargeCount} debits.`
     : `${plan.headline}. ${chargeCount} debits read.`;
 
   els.cancels.innerHTML = '';
-  for (const c of plan.cancels) els.cancels.appendChild(card(c));
+  plan.cancels.forEach((c, i) => {
+    const el = card(c);
+    if (!REDUCE) {
+      el.style.animationDelay = 120 + i * 90 + 'ms';
+      // Safety net: if animation frames never arrive, the card still shows.
+      setTimeout(() => {
+        el.style.animation = 'none';
+        el.style.opacity = '1';
+        el.style.transform = 'none';
+      }, 700 + i * 90);
+    }
+    els.cancels.appendChild(el);
+  });
 
   els.moves.innerHTML = '';
   for (const m of plan.moves) els.moves.appendChild(moveCard(m));
@@ -116,16 +162,17 @@ function card(c) {
     <div class="who"><span class="name"></span><span class="amount"></span></div>
     <p class="why"></p>
     <pre></pre>
-    <button class="ghost copy" type="button">Copy the message</button>`;
+    <button class="ghost copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy the message</span></button>`;
   el.querySelector('.name').textContent = c.merchant;
   el.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
-  const base = c.nextDate ? `${c.why}. Next charge ${pretty(c.nextDate)}.` : c.why;
+  const base = c.when ? `${c.why}. ${c.when}` : c.why;
   el.querySelector('.why').textContent = c.line ? `${base} ${c.line}` : base;
   el.querySelector('pre').textContent = c.preparedText;
   el.querySelector('.copy').addEventListener('click', async (e) => {
     await navigator.clipboard.writeText(c.preparedText);
-    e.target.textContent = 'Copied';
-    setTimeout(() => (e.target.textContent = 'Copy the message'), 1600);
+    const label = e.currentTarget.querySelector('span');
+    label.textContent = 'Copied';
+    setTimeout(() => (label.textContent = 'Copy the message'), 1600);
   });
   return el;
 }
@@ -145,7 +192,7 @@ function addIcsButton(ics) {
   b.id = 'ics';
   b.className = 'ghost';
   b.type = 'button';
-  b.textContent = 'Add the reminders to my calendar';
+  b.innerHTML = '<svg class="ic"><use href="#i-calendar"/></svg><span>Add the reminders to my calendar</span>';
   b.style.marginTop = '14px';
   b.addEventListener('click', () => {
     const blob = new Blob([ics], { type: 'text/calendar' });
@@ -181,4 +228,23 @@ if (params.get('replay')) {
   loadReplay(params.get('replay'))
     .then(() => (els.sms.value ? null : loadSample()))
     .then(() => els.go.click());
+}
+
+// Sections below the fold fade in once, on the way down. Nothing is hidden if
+// the browser cannot do it, and nothing moves if the person asked for less.
+if ('IntersectionObserver' in window && !REDUCE) {
+  document.documentElement.classList.add('js');
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px' },
+  );
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  setTimeout(() => document.querySelectorAll('.reveal:not(.in)').forEach((el) => el.classList.add('in')), 2500);
 }

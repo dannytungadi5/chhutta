@@ -3,60 +3,109 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Cdefs%3E%3CclipPath%20id%3D%22fv%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2211%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2211%22%20fill%3D%22%230c5732%22%2F%3E%3Cg%20clip-path%3D%22url%28%23fv%29%22%3E%3Cpath%20d%3D%22M0%200h48v24.5c-3.8%202.6-7.8%203.1-11.4%201.5-3.6-1.6-6.1-1-7.6%201.6-1.4%202.4-1.9%207.4-2.9%209.9-1.2%203-6.6%203-7.8%200-1-2.5-1.5-7.5-2.9-9.9-1.5-2.6-4-3.2-7.6-1.6C6.2%2027.6%202.4%2027.1%200%2024.5Z%22%20fill%3D%22%23dfff3c%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2243.6%22%20r%3D%222.9%22%20fill%3D%22%23dfff3c%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAJOElEQVR4nOzde0xW9x3H8d8553mAeUOxiKKbqKxDa4lTm8aORV1v2a3rmKldTJY1y7JLOrdeXELqH02arU1b025ds6lxrHFpOtPoWiqjKZGqCCrIVVEQhgyQm9weuZ3nec757bBnUVS+As/1nN/v80rTtJFW4fd+fud37q5mnsUAJqMyAALiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiABLiAJLmT1/8UKbGACZo7zFz/qRrF+NS2rvNrRs0RVEYSE/38f3/9L34tt58lbmsf//4hNHv0d98Ln5WfMT7qGs2WjvN5qu818P7PWzwOk9KVBYlKSlJLGWhmrFc/WKKgFu60lqjs5d39po9fdbfuaoqSfPYgnnKkmQlbYm6aqmavMAWn8zjFf5Xc73tPdY/jv95lDnb1wd+ISNN+UtO/MLE8I9NfYtxvMIsrjQqG8wpv/j+dDV7q7btYTdzvqZ2870836elxog+xVcmJTJr8s5a59qUqc5OiEEo1nbk93/1nqi8ZYBuxmGZP4c9tyMue6uLhcPQqHn4mHHoM19LJ5uppcks55m4zevD8yeJPs8wf+WAXlAy9YfhTt/fom17xJWZHqWF4OVW4295fmvrcecv3RJHwIYMZdeP4u9bGfwUMjzG9xz0Wr+f7mOheH6H+5nvOm8KsX7cz76uX+1hofjKcmX7Y+5vfU2L3ESSf8p/pMh/+jxZ8CRxBHx9nfrTbPdX751xv9aPZucb3rZuzsLhyS3aKz+PZ85RVmf86nV9eIyFRbybPfqg9oNHXBszwjaRVNQbeSeMghL/0OgUX0nGEZC2xOpX++ZDrumsRWoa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" />
+<meta name="google" content="notranslate" />
 <title>Chhutta — the money that leaves without asking</title>
 <link rel="stylesheet" href="/web/styles.css" />
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 4.5h6M8 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H16"/><rect x="9" y="2.8" width="6" height="3.2" rx="1.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/><circle cx="4.6" cy="6.5" r="1.1"/><circle cx="4.6" cy="12" r="1.1"/><circle cx="4.6" cy="17.5" r="1.1"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 3.6 10.2l6.5 2.6 2.6 6.5 7.8-15.8Z"/><path d="M10.1 12.8 20.5 3.5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M20 8.5V6a2 2 0 0 0-2-2h-2.5M4 15.5V18a2 2 0 0 0 2 2h2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5"/><path d="M7.5 12h9"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3.5l1.6 4.6 4.6 1.6-4.6 1.6L11 15.9 9.4 11.3 4.8 9.7l4.6-1.6z"/><path d="M18.4 15l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M5.6 11a6.4 6.4 0 0 0 12.8 0M12 17.4V21"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.6A1.6 1.6 0 0 0 13.4 4h-8A1.4 1.4 0 0 0 4 5.4v8A1.6 1.6 0 0 0 5.6 15"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v3.5M16 3v3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.4 19 6v5.6c0 4.3-2.9 7.4-7 8.5-4.1-1.1-7-4.2-7-8.5V6z"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.6 3.6l16.8 16.8"/><path d="M10.6 6.3A9.6 9.6 0 0 1 12 6.2c5 0 8.8 5.8 8.8 5.8a17 17 0 0 1-3.2 3.6M6.6 7.7A16.5 16.5 0 0 0 3.2 12s3.9 5.8 8.8 5.8a9.4 9.4 0 0 0 3.5-.7"/><path d="M10 10.2a2.8 2.8 0 0 0 3.9 3.9"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.6M12 8v.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.6l5 5 10-11"/></symbol>
+</svg>
 <header class="top">
-  <div class="brand">
-    <svg class="coin" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0f6b3e"/><circle cx="20" cy="4" r="5.5" fill="#f7f3e8"/></svg>
-    <span class="word">Chhutta</span>
-  </div>
-  <p class="tag">The money that leaves without asking.</p>
-</header>
-
-<main>
-  <section class="input">
-    <label for="sms">Paste your bank messages</label>
-    <p class="hint">Any messages that mention a debit, from the last three months. Nothing leaves your browser.</p>
-    <textarea id="sms" spellcheck="false" placeholder="Rs.199.00 debited from A/c XX4412 on 03-12-26 to NETFLIX via UPI..."></textarea>
-    <div class="row">
-      <button id="sample" class="ghost" type="button">Use a sample</button>
-      <button id="read" class="ghost" type="button" title="Speak your messages instead of typing">Read them aloud</button>
-      <button id="go" class="primary" type="button">Find the leaks</button>
+  <div class="container top-inner">
+    <div class="brand">
+      <svg class="coin" width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="ct"><rect width="48" height="48" rx="11"/></clipPath></defs><rect width="48" height="48" rx="11" fill="#0c5732"/><g clip-path="url(#ct)"><path d="M0 0h48v24.5c-3.8 2.6-7.8 3.1-11.4 1.5-3.6-1.6-6.1-1-7.6 1.6-1.4 2.4-1.9 7.4-2.9 9.9-1.2 3-6.6 3-7.8 0-1-2.5-1.5-7.5-2.9-9.9-1.5-2.6-4-3.2-7.6-1.6C6.2 27.6 2.4 27.1 0 24.5Z" fill="#dfff3c"/><circle cx="23" cy="43.6" r="2.9" fill="#dfff3c"/></g></svg>
+      <span class="word">Chhutta</span>
     </div>
-    <p id="note" class="note" hidden></p>
+    <nav class="top-nav">
+      <a href="#how">How it works</a>
+      <a href="#limits">What it won't do</a>
+      <span class="pill"><span class="pip"></span>Nothing leaves your browser</span>
+    </nav>
+  </div>
+</header>
+<noscript><p class="container" style="padding-top:16px;color:#6b6a63">The report needs JavaScript. The text on this page is readable without it.</p></noscript>
+
+<main class="page">
+  <section class="container hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="pip"></span>No account, no bank login</p>
+      <h1>Find the money that <span class="hl">leaves</span> without asking.</h1>
+      <p class="lede">Paste three months of bank messages. Chhutta reads every debit, names the ones you forgot, and writes the message that cancels each one.</p>
+    </div>
+    <aside id="how" class="hero-side">
+      <p class="side-label"><span class="pip"></span>How it works</p>
+      <ol class="steps">
+        <li><span class="step-ic"><svg class="ic"><use href="#i-paste"/></svg></span><div><b>Paste three months</b><span>Any message that mentions a debit.</span></div></li>
+        <li><span class="step-ic"><svg class="ic"><use href="#i-list"/></svg></span><div><b>Every debit is read</b><span>Who charged, how often, and whether the bank calls it a mandate.</span></div></li>
+        <li><span class="step-ic"><svg class="ic"><use href="#i-send"/></svg></span><div><b>You get one number</b><span>The cancellations, the message to send, and the reminder.</span></div></li>
+      </ol>
+    </aside>
   </section>
 
-  <section id="result" class="result" hidden>
-    <div class="headline">
-      <span class="big" id="total">₹0</span>
-      <span class="per">a month</span>
-      <p id="sub" class="sub"></p>
-    </div>
+  <div class="container app-grid">
+    <section class="input panel">
+      <label class="panel-title" for="sms"><svg class="ic"><use href="#i-paste"/></svg>Paste your bank messages</label>
+      <p class="hint">Any messages that mention a debit, from the last three months. Nothing leaves your browser.</p>
+      <textarea id="sms" spellcheck="false" placeholder="Rs.199.00 debited from A/c XX4412 on 03-12-26 to NETFLIX via UPI..."></textarea>
+      <div class="row">
+        <button id="sample" class="ghost" type="button"><svg class="ic"><use href="#i-spark"/></svg><span class="lbl">Use a sample</span></button>
+        <button id="read" class="ghost" type="button" title="Speak your messages instead of typing"><svg class="ic"><use href="#i-mic"/></svg><span class="lbl">Read aloud</span></button>
+        <button id="go" class="primary" type="button"><svg class="ic"><use href="#i-scan"/></svg><span class="lbl">Find the leaks</span></button>
+      </div>
+      <p id="note" class="note" hidden></p>
+    </section>
 
-    <div id="cancels" class="cards"></div>
-    <div id="moves" class="cards"></div>
+    <section id="result" class="result" hidden>
+      <div class="result-head">
+        <p class="eyebrow"><span class="pip"></span>Your report</p>
+        <div class="headline">
+          <span class="big" id="total">₹0</span>
+          <span class="per">a month</span>
+        </div>
+        <p id="sub" class="sub"></p>
+      </div>
+      <div id="cancels" class="cards"></div>
+      <div id="moves" class="cards"></div>
+    </section>
+  </div>
 
-    <div id="committed" class="committed" hidden>
-      <h3>Bills you chose</h3>
+  <div class="container below">
+    <section id="committed" class="committed reveal" hidden>
+      <h2><svg class="ic"><use href="#i-shield"/></svg>Bills you chose</h2>
       <p class="hint">Recurring, but not a leak. We leave these alone.</p>
       <ul id="committedList"></ul>
-    </div>
+    </section>
 
-    <div class="limits">
-      <h3>What Chhutta does not do</h3>
+    <section id="limits" class="limits reveal">
+      <h2><svg class="ic"><use href="#i-eye-off"/></svg>What Chhutta does not do</h2>
       <ul>
-        <li>It does not cancel anything for you. It writes the message and sets the reminder.</li>
-        <li>It cannot see your account. It only reads what you paste or say here.</li>
-        <li>It is not financial advice.</li>
+        <li><svg class="ic"><use href="#i-info"/></svg><span>It does not cancel anything for you. It writes the message and sets the reminder.</span></li>
+        <li><svg class="ic"><use href="#i-eye-off"/></svg><span>It cannot see your account. It only reads what you paste or say here.</span></li>
+        <li><svg class="ic"><use href="#i-shield"/></svg><span>It is not financial advice.</span></li>
       </ul>
-    </div>
-  </section>
+    </section>
+  </div>
 </main>
 
 <footer class="foot">
-  <span>Runs in your browser. Nothing is uploaded.</span>
+  <div class="container">
+    <span class="mark"><svg class="coin" width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="cf"><rect width="48" height="48" rx="11"/></clipPath></defs><rect width="48" height="48" rx="11" fill="#0c5732"/><g clip-path="url(#cf)"><path d="M0 0h48v24.5c-3.8 2.6-7.8 3.1-11.4 1.5-3.6-1.6-6.1-1-7.6 1.6-1.4 2.4-1.9 7.4-2.9 9.9-1.2 3-6.6 3-7.8 0-1-2.5-1.5-7.5-2.9-9.9-1.5-2.6-4-3.2-7.6-1.6C6.2 27.6 2.4 27.1 0 24.5Z" fill="#dfff3c"/><circle cx="23" cy="43.6" r="2.9" fill="#dfff3c"/></g></svg>Chhutta</span>
+    <span>Runs in your browser. Nothing is uploaded.</span>
+  </div>
 </footer>
 <script type="module" src="/web/app.js"></script>
 </body>
