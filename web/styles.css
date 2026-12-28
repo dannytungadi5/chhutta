@@ -18,6 +18,8 @@
   --ease: cubic-bezier(.2, .7, .3, 1);
 }
 * { box-sizing: border-box; }
+/* A hidden attribute has to win over any display rule below. */
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--cream);
@@ -250,6 +252,94 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .row .primary { grid-column: auto; }
   .row button { padding: 11px 10px; font-size: 14px; }
 }
+
+/* Report tabs: leaks, the dated list, and the bills the reader chose. */
+.tabs {
+  display: flex; gap: 6px; margin: 18px 0 0; padding: 4px;
+  background: rgba(255, 253, 247, 0.72); border: 1px solid var(--line); border-radius: 999px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  border: 0; background: transparent; border-radius: 999px; padding: 9px 14px;
+  font-size: 14px; font-weight: 700; color: var(--mute); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.tab:hover { color: var(--ink); background: rgba(12, 87, 50, 0.06); }
+.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { background: var(--green); color: #fff; }
+.tab .count {
+  font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+  background: rgba(12, 87, 50, 0.1); color: var(--green); font-variant-numeric: tabular-nums;
+}
+.tab[aria-selected="true"] .count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.panel-body { margin-top: 14px; }
+.panel-body:focus-visible { outline: 2px solid var(--green); outline-offset: 6px; border-radius: 12px; }
+.ics { margin-top: 14px; }
+.kept-line {
+  display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 5px 11px;
+  border-radius: 999px; background: rgba(12, 87, 50, 0.08); border: 1px solid rgba(12, 87, 50, 0.18);
+  color: var(--green); font-size: 13.5px; font-weight: 700;
+}
+.kept-line::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+
+/* The tick on a card: the reader's own record of what they have cancelled. */
+.card .who { justify-content: flex-start; align-items: center; gap: 10px; }
+.card .who .name { margin-right: auto; }
+.tick { position: relative; display: inline-flex; align-items: center; flex: none; cursor: pointer; }
+.tick input { position: absolute; inset: 0; width: 22px; height: 22px; margin: 0; opacity: 0; cursor: pointer; }
+.tick-ui {
+  width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line-2); background: #fff;
+  display: grid; place-items: center; color: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.tick-ui .ic { width: 14px; height: 14px; stroke-width: 2.6; }
+.tick input:checked + .tick-ui { background: var(--green); border-color: var(--green); color: #fff; }
+.tick input:focus-visible + .tick-ui { outline: 2px solid var(--green); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(223, 255, 60, 0.5); }
+.tick-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.card.done .name, .card.done .amount { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.card.done pre { background: rgba(234, 242, 230, 0.55); }
+.card.done .how-cancel { display: none; }
+
+/* Where the cancellation really happens. */
+.how-cancel { margin-top: 12px; border-top: 1px dashed var(--line-2); padding-top: 10px; }
+.how-cancel summary {
+  cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--green);
+  list-style: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.how-cancel summary::-webkit-details-marker { display: none; }
+.how-cancel summary::before { content: "+"; font-weight: 800; width: 12px; display: inline-block; }
+.how-cancel[open] summary::before { content: "\2013"; }
+.how-cancel ol { margin: 8px 0 6px; padding-left: 20px; color: var(--mute); font-size: 13.5px; display: grid; gap: 4px; }
+.how-cancel p { margin: 0; color: var(--mute); font-size: 13px; }
+
+/* Next 30 days */
+.timeline { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.day-row {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper);
+}
+.day-row .day { font-weight: 700; font-size: 13px; color: var(--green); min-width: 92px; font-variant-numeric: tabular-nums; }
+.day-row .name { font-weight: 700; font-size: 14.5px; }
+.day-row .amount { margin-left: auto; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; }
+.day-row .tag {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--mute);
+}
+.day-row .tag-leak { background: rgba(223, 255, 60, 0.35); border-color: rgba(12, 87, 50, 0.2); color: var(--green); }
+.day-row .tag-chosen { background: var(--soft); }
+.day-row .remind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
+.day-row .remind input { accent-color: var(--green); width: 15px; height: 15px; }
+
+/* Bills you chose */
+.chosen-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.chosen-row { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.chosen-row .who { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.chosen-row .name { font-weight: 800; font-size: 15.5px; }
+.chosen-row .amount { font-weight: 700; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chosen-row .why { margin: 4px 0 10px; color: var(--mute); font-size: 13.5px; }
+.chosen-row .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chosen-row .acts button { font-size: 13.5px; padding: 7px 13px; }
+.chosen-row.kept { background: rgba(234, 242, 230, 0.55); border-color: rgba(12, 87, 50, 0.22); }
 
 /* Motion: quick, quiet, and off when the person asked for less. */
 @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

@@ -39,7 +39,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const file = path.join(root, url === '/' ? 'web/index.html' : url);
+  const file = path.join(root, url === '/' ? 'index.html' : url);
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404).end('not found'); return; }

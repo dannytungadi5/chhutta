@@ -78,19 +78,38 @@
           <span class="per">a month</span>
         </div>
         <p id="sub" class="sub"></p>
+        <p id="kept" class="kept-line" hidden></p>
       </div>
-      <div id="cancels" class="cards"></div>
-      <div id="moves" class="cards"></div>
+
+      <div class="tabs" role="tablist" aria-label="Your report">
+        <button class="tab" id="tab-leaks" type="button" role="tab" aria-selected="true" aria-controls="panel-leaks" data-tab="leaks">Leaks <span class="count" id="countLeaks">0</span></button>
+        <button class="tab" id="tab-days" type="button" role="tab" aria-selected="false" aria-controls="panel-days" data-tab="days" tabindex="-1">Next 30 days <span class="count" id="countDays">0</span></button>
+        <button class="tab" id="tab-chosen" type="button" role="tab" aria-selected="false" aria-controls="panel-chosen" data-tab="chosen" tabindex="-1">Bills you chose <span class="count" id="countChosen">0</span></button>
+      </div>
+
+      <div class="panel-body" id="panel-leaks" role="tabpanel" aria-labelledby="tab-leaks" tabindex="0">
+        <div id="cancels" class="cards"></div>
+        <div id="moves" class="cards"></div>
+        <p id="leaksEmpty" class="hint" hidden>Nothing in these messages repeats like a charge you forgot. Bills you chose are in the third tab.</p>
+        <button id="icsLeaks" class="ghost ics" type="button" hidden><svg class="ic"><use href="#i-calendar"/></svg><span>Add reminders for the leaks left</span></button>
+      </div>
+
+      <div class="panel-body" id="panel-days" role="tabpanel" aria-labelledby="tab-days" tabindex="0" hidden>
+        <p class="hint">Every debit these messages put a date on, in the next 30 days. Your bank has to warn you at least 24 hours before each one, and that warning is also your chance to skip a single debit or stop the whole mandate from your UPI app.</p>
+        <ul id="timeline" class="timeline"></ul>
+        <p id="daysEmpty" class="hint" hidden>No dated debit in the next 30 days.</p>
+        <button id="icsDays" class="ghost ics" type="button" hidden><svg class="ic"><use href="#i-calendar"/></svg><span>Add the reminders I ticked</span></button>
+      </div>
+
+      <div class="panel-body" id="panel-chosen" role="tabpanel" aria-labelledby="tab-chosen" tabindex="0" hidden>
+        <p class="hint">Recurring, but you chose it. Left alone unless you say otherwise.</p>
+        <ul id="committedList" class="chosen-list"></ul>
+        <p id="chosenEmpty" class="hint" hidden>No bill in these messages looked like one you chose.</p>
+      </div>
     </section>
   </div>
 
   <div class="container below">
-    <section id="committed" class="committed reveal" hidden>
-      <h2><svg class="ic"><use href="#i-shield"/></svg>Bills you chose</h2>
-      <p class="hint">Recurring, but not a leak. We leave these alone.</p>
-      <ul id="committedList"></ul>
-    </section>
-
     <section id="limits" class="limits reveal">
       <h2><svg class="ic"><use href="#i-eye-off"/></svg>What Chhutta does not do</h2>
       <ul>
@@ -108,6 +127,11 @@
     <span>Messages are read on this device. A voice clip you record, or a message you ask to hear, goes to Sarvam and comes straight back. Nothing is stored.</span>
   </div>
 </footer>
+<script>
+  // The two speech routes ship with this page, so Listen is offered on every
+  // finding. Set here, by hand: no build step stands between this file and the site.
+  window.__CHHUTTA_API__ = true;
+</script>
 <script type="module" src="/web/app.js"></script>
 </body>
 </html>

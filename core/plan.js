@@ -71,6 +71,7 @@ export function nextChargeFor(cand, today) {
       isEstimate: false,
       lastDate: last ? last.date : null,
       when: `Next charge ${pretty(announced.date)}.`,
+      label: `scheduled ${pretty(announced.date)}`,
       textAnchor: { date: announced.date, upcoming: true },
     };
   }
@@ -85,6 +86,7 @@ export function nextChargeFor(cand, today) {
       isEstimate: true,
       lastDate: last.date,
       when: `Last charge ${pretty(last.date)}. Next expected ${rough(expected)}, estimated from the pattern.`,
+      label: `expected ${rough(expected)}`,
       textAnchor: { date: last.date, upcoming: false },
     };
   }
@@ -94,19 +96,24 @@ export function nextChargeFor(cand, today) {
     isEstimate: false,
     lastDate: last ? last.date : null,
     when: last ? `Last charge ${pretty(last.date)}.` : '',
+    label: '',
     textAnchor: last ? { date: last.date, upcoming: false } : null,
   };
 }
 
 export function buildPlan({ flagged, dropped, charges, dateClash, explanations, today = localToday() }) {
-  const cancels = flagged.slice(0, 3).map((c) => {
+  // Every finding gets a card. The number above them is the sum of those cards,
+  // so the total on screen always equals the cards below it.
+  const cancels = flagged.map((c) => {
     const next = nextChargeFor(c, today);
     return {
       kind: 'cancel',
+      key: c.key,
       merchant: cleanName(c.merchant),
       rupeesPerMonth: Math.round(monthlyEquivalent(c)),
       nextDate: next.nextDate,
       nextIsEstimate: next.isEstimate,
+      nextLabel: next.label,
       lastDate: next.lastDate,
       when: next.when,
       why: c.reasons[0] || 'keeps charging you',
@@ -115,10 +122,23 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
     };
   });
 
-  const committed = dropped.filter((d) => d.committed).map((d) => ({
-    merchant: cleanName(d.merchant),
-    rupeesPerMonth: Math.round(monthlyEquivalent(d)),
-  }));
+  // A bill you chose carries the same facts as a leak, so the reader can move
+  // one over without the product inventing a second answer.
+  const committed = dropped.filter((d) => d.committed).map((d) => {
+    const next = nextChargeFor(d, today);
+    return {
+      kind: 'chosen',
+      key: d.key,
+      merchant: cleanName(d.merchant),
+      rupeesPerMonth: Math.round(monthlyEquivalent(d)),
+      nextDate: next.nextDate,
+      nextIsEstimate: next.isEstimate,
+      nextLabel: next.label,
+      when: next.when,
+      why: d.reasons[0] || 'repeats, but you chose it',
+      preparedText: cancellationText(cleanName(d.merchant), next.textAnchor),
+    };
+  });
 
   const moves = [];
   // A debit that already happened cannot be moved.
@@ -132,18 +152,35 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
     });
   }
 
-  const monthlyTotal = flagged.reduce((sum, c) => sum + monthlyEquivalent(c), 0);
+  const monthlyTotal = cancels.reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+
+  // What the next 30 days hold, dated. Leaks and chosen bills sit side by side
+  // because the bank warns about both, and both can be stopped.
+  const horizon = addDays(today, 30);
+  const upcoming = [...cancels, ...committed]
+    .filter((x) => x.nextDate && x.nextDate >= today && x.nextDate <= horizon)
+    .map((x) => ({
+      key: x.key,
+      merchant: x.merchant,
+      date: x.nextDate,
+      isEstimate: x.nextIsEstimate,
+      label: x.nextLabel,
+      rupeesPerMonth: x.rupeesPerMonth,
+      kind: x.kind,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   return {
-    headline: flagged.length
+    headline: cancels.length
       ? `${rupees(monthlyTotal)} a month leaves without asking`
       : 'No leaks found in what you gave us',
-    monthlyTotal: Math.round(monthlyTotal),
+    monthlyTotal,
     cancels,
     moves,
     committed,
-    counts: { flagged: flagged.length, committed: committed.length, charges: charges.length },
-    reminder: buildIcs(cancels, today),
+    upcoming,
+    counts: { flagged: cancels.length, committed: committed.length, charges: charges.length },
+    reminder: remindersIcs(cancels, today),
   };
 }
 
@@ -162,18 +199,23 @@ function cancellationText(merchant, anchor) {
   return `Cancel my ${merchant} subscription (${label} ${pretty(anchor.date)}). Stop all future debits on my card and UPI mandate, and confirm the cancellation in writing. Please also tell me the final billing date.`;
 }
 
-/** Reminders land a few days before the charge, never in the past. */
-function buildIcs(cancels, today) {
+/**
+ * Reminders land a few days before the charge, never in the past.
+ * Takes {merchant, date, isEstimate} items, so the report and the dated list
+ * build their calendar from the same function.
+ */
+export function remindersIcs(items, today = localToday()) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const events = [];
   let i = 0;
-  for (const c of cancels) {
-    if (!c.nextDate) continue;
-    const lead = c.nextIsEstimate ? 3 : 2;
-    let day = addDays(c.nextDate, -lead);
+  for (const c of items || []) {
+    const date = c && (c.date || c.nextDate);
+    if (!date) continue;
+    const lead = c.isEstimate || c.nextIsEstimate ? 3 : 2;
+    let day = addDays(date, -lead);
     if (day <= today) day = addDays(today, 1);
     const d = day.replace(/-/g, '');
-    const what = c.nextIsEstimate ? `Cancel ${c.merchant} before the next charge (expected)` : `Cancel ${c.merchant} before it charges`;
+    const what = c.isEstimate || c.nextIsEstimate ? `Cancel ${c.merchant} before the next charge (expected)` : `Cancel ${c.merchant} before it charges`;
     events.push([
       'BEGIN:VEVENT',
       `UID:chhutta-cancel-${i}@chhutta.app`,

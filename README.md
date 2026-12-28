@@ -2,7 +2,7 @@
 
 **The money that leaves without asking.**
 
-Paste three months of bank and UPI messages. Chhutta gives you one number (rupees a month that leave on their own), three cancellations to make this week, and a ready message for each one.
+Paste three months of bank and UPI messages. Chhutta gives you one number (rupees a month that leave on their own), a card for every charge you forgot, the message that cancels each one, and a dated list of what leaves in the next 30 days.
 
 Built for the Sarvam Year-End Hackathon, track **Save More Money**.
 
@@ -19,15 +19,23 @@ Anyone whose money leaves on a schedule they did not set: a trial that turned in
 1. You paste the debit messages from your bank, or record them with Read aloud.
 2. Chhutta reads each one: amount, date, who charged, and whether the bank calls it a mandate.
 3. It finds the charges that repeat, the trials that turned into full price, the prices that crept up, and the charges that announce themselves before they land.
-4. You get one number for the month, a short list of cancellations worth making this week, a message ready to send for each, and a reminder before the next debit.
+4. You get one number for the month, a card for every charge worth cancelling with its message ready to send, a dated list of the next 30 days, and a calendar reminder before each debit.
 
 Bills you chose on purpose (rent, EMI, insurance, school fees, the milk bill) are listed separately and left alone. Chhutta is about money you forgot, not money you planned.
+
+## The report
+
+Three tabs sit under the number.
+
+- **Leaks.** One card per finding: what it costs a month, why it was flagged, the next charge date (a real date when a bank message announces it, marked expected when it comes from the pattern), the message to send, and Listen to hear it. Tick a card once you have cancelled it and the number drops by that amount, with a line underneath showing what you keep. Under each card, "Cancel it in your UPI app" gives the steps and the rule behind them: the bank has to warn you at least 24 hours before a mandate debit, and that warning is also your chance to skip one payment or stop the whole mandate.
+- **Next 30 days.** Every debit these messages put a date on, in order, tagged leak or chosen. Each row can be ticked for a reminder, and the ticked rows become one calendar file.
+- **Bills you chose.** Rent, EMI, insurance, school fees, the milk bill. Each row has Keep it and This one is a leak, so the reader's judgement wins over the rule's.
 
 ## Why it is different
 
 - **The rules decide, the model does not.** Whether a charge counts as a leak is decided by deterministic rules over the parsed messages. A model can only lower a finding's confidence. It can never create one, so a wrong or empty model makes the report shorter, not wrong. `eval/wrongmodel.mjs` runs a model that is wrong on purpose and checks exactly that.
 - **No bank login.** It reads only the text you paste or the audio you record. There is no account to connect and no statement to upload.
-- **A message you can send, not a dashboard.** Every finding comes with the cancellation written out and a calendar reminder for the day before the next debit.
+- **A message you can send, not a dashboard.** Every finding comes with the cancellation written out, the place it is really cancelled (the UPI app where the mandate was set up), and a calendar reminder for the day before the next debit.
 - **A hard ceiling on spend.** Every API call is priced before it is made and refused past a cap, so the product cannot quietly run up a bill.
 
 ## Run it locally
@@ -72,9 +80,9 @@ Two more adapters exist for work that runs outside the page: `adapters/sarvam/ll
 
 ## Deploying the page
 
-There is no build script in this repository. The deployed page at <https://chhutta.pages.dev/> is a single-file build of these sources: the CSS from `web/styles.css` and the modules under `web/` and `core/` are inlined into one `index.html`, and `landing/` is inlined the same way. The sources in this repo are the ones that build reads.
+There is no build step. The repository is the site: `index.html` at the root is the app, `landing/index.html` answers `/landing`, `core/` and `web/` hold the modules the page loads, `fixtures/` holds the sample, and `_worker.js` sits next to them. Upload the repository as it is and it works.
 
-`_worker.js` sits at the root of the deployment next to the static files. It answers `/api/transcribe` and `/api/read` and passes every other request to the static files. The key is a secret on the deployment, set once, not in code.
+`_worker.js` answers `/api/transcribe` and `/api/read` and passes every other request to the static files. The key is a secret on the deployment, set once, not in code. The page sets `window.__CHHUTTA_API__` in `index.html` before it loads `web/app.js`, so Listen is offered with no build in between.
 
 ## What you can check yourself
 
@@ -84,6 +92,8 @@ There is no build script in this repository. The deployed page at <https://chhut
 | Does not flag bills you chose | `node eval/run.mjs` | `committed-bills`: 0 flagged, 3 kept |
 | A wrong model cannot invent a finding | `node eval/wrongmodel.mjs` | 20 checks, 0 failed |
 | Spend cannot pass the cap | set `CHHUTTA_CAP=0.5` and make a call | refused before the request |
+| Every leak gets a card, and the number equals the cards | `node eval/plan-unit.mjs` | 39 checks, 0 failed |
+| The page works end to end | `node eval/e2e-ui.mjs` (needs `puppeteer-core`) | 50 checks, 0 failed |
 
 These numbers come from fixtures this project wrote. They are not a measurement on real bank messages, and they are not a claim about accuracy on a real inbox.
 
@@ -98,11 +108,12 @@ These numbers come from fixtures this project wrote. They are not a measurement 
 ## Layout
 
 ```
+index.html  the app page
 core/       parse, detect, decide, plan — no network, no model
 adapters/   sarvam/ (network) and mock/ (default)
 fixtures/   synthetic bank messages with expected findings
 eval/       accuracy and wrong-model checks
-web/        the page, plain JavaScript, no framework
+web/        the page's JavaScript and CSS, plain, no framework
 landing/    the explainer page
 demo/       smoke test, recording and replay helpers, video script
 _worker.js  the two Sarvam routes for the deployed page
