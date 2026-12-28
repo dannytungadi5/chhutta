@@ -317,26 +317,33 @@ export function remindersIcs(items, today = localToday()) {
   for (const c of items || []) {
     const date = c && (c.date || c.nextDate);
     if (!date) continue;
+    // The event sits on the debit itself and the alarm fires `lead` days before
+    // it, so the day the phone rings is the day the row promised. An estimate
+    // gets one extra day of room.
     const lead = c.isEstimate || c.nextIsEstimate ? 3 : 2;
-    let day = addDays(date, -lead);
-    if (day <= today) day = addDays(today, 1);
-    const d = day.replace(/-/g, '');
+    const alarmDay = addDays(date, -lead);
     const what = c.isEstimate || c.nextIsEstimate ? `Cancel ${c.merchant} before the next charge (expected)` : `Cancel ${c.merchant} before it charges`;
-    events.push([
+    const lines = [
       'BEGIN:VEVENT',
       `UID:chhutta-${slug(c.merchant)}-${date}@chhutta.app`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${d}`,
+      `DTSTART;VALUE=DATE:${date.replace(/-/g, '')}`,
       `SUMMARY:${what}`,
       'DESCRIPTION:Prepared message is in your Chhutta report.',
-      // A day-before alarm, so the reminder arrives before the debit does.
-      'BEGIN:VALARM',
-      'TRIGGER:-P1D',
-      'ACTION:DISPLAY',
-      `DESCRIPTION:${what}`,
-      'END:VALARM',
-      'END:VEVENT',
-    ].join('\r\n'));
+    ];
+    // No alarm when its day is already gone: the page says so instead, and a
+    // calendar should not be handed a reminder that cannot arrive in time.
+    if (alarmDay > today) {
+      lines.push(
+        'BEGIN:VALARM',
+        `TRIGGER:-P${lead}D`,
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${what}`,
+        'END:VALARM',
+      );
+    }
+    lines.push('END:VEVENT');
+    events.push(lines.join('\r\n'));
   }
   if (!events.length) return null;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//chhutta//report//EN', ...events, 'END:VCALENDAR'].join('\r\n');

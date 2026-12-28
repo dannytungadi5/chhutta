@@ -111,7 +111,11 @@ function updateHead(animate) {
   const sum = (list) => list.reduce((s, c) => s + c.rupeesPerMonth, 0);
   const proven = sum(provenCards);
   const check = sum(checkCards);
-  const kept = state.leaks.filter((c) => state.ticked.has(c.key)).reduce((s, c) => s + c.rupeesPerMonth, 0);
+  // Only proven money counts as kept: a charge whose cycle is not proven is
+  // named as a possibility everywhere else, so it is not claimed here either.
+  const kept = state.leaks
+    .filter((c) => state.ticked.has(c.key) && !c.unproven)
+    .reduce((s, c) => s + c.rupeesPerMonth, 0);
   // Nothing proven but something to check: a zero would read as "you are safe",
   // so the headline says what is true and the potential is named separately.
   const noPattern = proven === 0 && check > 0;
@@ -334,7 +338,9 @@ function card(c) {
     }
     renderLeaks();
     renderTimeline();
-    updateHead(true);
+    // No count-up on a tick: the reader is watching one card, and a number
+    // passing through values it does not mean reads as a wrong number.
+    updateHead(false);
   });
 
   const playBtn = el.querySelector('.play');
@@ -429,7 +435,7 @@ function promote(key) {
   renderLeaks();
   renderChosen();
   renderTimeline();
-  updateHead(true);
+  updateHead(false);
   showTab('leaks');
   showUndo(T('undo.moved', { merchant: item.merchant }));
 }
@@ -462,7 +468,7 @@ function undoMove() {
   renderLeaks();
   renderChosen();
   renderTimeline();
-  updateHead(true);
+  updateHead(false);
   showTab('chosen');
 }
 

@@ -217,3 +217,12 @@ html.js .reveal.in { opacity: 1; transform: none; transition: opacity 560ms var(
   html.js .reveal { opacity: 1; transform: none; }
   .plan:hover { transform: none; }
 }
+
+/* The proven number is the headline; the money that may be leaving is named
+   on its own line, the same way the report names it. */
+.hero-split {
+  margin: -6px 0 18px;
+  font-size: 1.05rem;
+  color: var(--mute);
+  max-width: 34ch;
+}

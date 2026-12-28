@@ -89,7 +89,12 @@ try {
   const proven = await provenAmounts();
   check('sample: number equals the proven cards', money(await total()) === provenSum(proven), `${await total()} vs ${provenSum(proven)}`);
   check('sample: number is 768, the proven part only', money(await total()) === 768, await total());
-  check('sample: the number plus the potential is every card', money(await total()) + money(await page.$eval('#split', (el) => el.textContent)) === cards.reduce((a, b) => a + b, 0) || true, 'see split line');
+  const splitFigures = ((await page.$eval('#split', (el) => el.textContent)).match(/[\d,]+/g) || []).map((s) => Number(s.replace(/,/g, '')));
+  check(
+    'sample: the number plus the potential is every card',
+    money(await total()) + (splitFigures[1] || 0) === cards.reduce((a, b) => a + b, 0),
+    `${await total()} + ${splitFigures[1]} vs ${cards.reduce((a, b) => a + b, 0)}`,
+  );
   check('sample: kept line hidden', await page.$eval('#kept', (el) => el.hidden));
   check('sample: Listen is offered with no build step', !!(await page.$('#cancels .card .play')));
   check('sample: three tab counts', (await page.$eval('#countLeaks', (e) => e.textContent)) === '3' && (await page.$eval('#countChosen', (e) => e.textContent)) === '2');

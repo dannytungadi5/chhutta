@@ -54,6 +54,19 @@ const dated = items.filter((i) => i.date).length;
 check('calendar: one event per dated leak', events === dated, `${events} events for ${dated} dated`);
 const days = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
 check('calendar: no event in the past', days.every((d) => d > TODAY), days.join(','));
+// The event sits on the debit and the alarm fires two days before it (three for
+// an estimate), so the phone rings on the day the row promised.
+const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
+const datedList = items.filter((i) => i.date).map((i) => i.date);
+check('calendar: every event starts on its own debit', starts.every((d, i) => d === datedList[i]), `${starts.join(',')} vs ${datedList.join(',')}`);
+const triggers = [...ics.matchAll(/TRIGGER:-P(\d)D/g)].map((m) => Number(m[1]));
+const leads = items.filter((i) => i.date).map((i) => (i.isEstimate ? 3 : 2));
+check('calendar: the alarm fires the number of days the row promises', triggers.every((t, i) => t === leads[i]), `${triggers.join(',')} vs ${leads.join(',')}`);
+// A debit whose alarm day has already gone gets no alarm at all.
+const lateOne = remindersIcs([{ merchant: 'PRIME VIDEO', date: '2026-12-29', isEstimate: false }], TODAY) || '';
+check('calendar: an alarm that cannot arrive is not exported', lateOne.includes('BEGIN:VEVENT') && !lateOne.includes('BEGIN:VALARM'), lateOne.split('\r\n').slice(0, 6).join(' | '));
+const inTime = remindersIcs([{ merchant: 'NETFLIX', date: '2027-01-10', isEstimate: false }], TODAY) || '';
+check('calendar: a debit far enough out still gets its alarm', inTime.includes('TRIGGER:-P2D') && inTime.includes('DTSTART;VALUE=DATE:20270110'), inTime.split('\r\n').slice(0, 8).join(' | '));
 check('calendar: empty list makes no file', remindersIcs([], TODAY) === null);
 
 // The sample on the landing page has to stay true to the sample report.
@@ -139,8 +152,8 @@ check('second message: the first message is still the default', !/Following up/.
 const cal2 = remindersIcs(withEvidence.cancels.map((c) => ({ merchant: c.merchant, date: c.nextDate, isEstimate: c.nextIsEstimate })), TODAY) || '';
 const calEvents = cal2.split('BEGIN:VEVENT').length - 1;
 const alarms = cal2.split('BEGIN:VALARM').length - 1;
-check('calendar: one day-before alarm per event', calEvents > 0 && alarms === calEvents, `${alarms} alarms for ${calEvents} events`);
-check('calendar: the alarm fires a day early', /TRIGGER:-P1D/.test(cal2));
+check('calendar: one alarm per event that still has time', calEvents > 0 && alarms <= calEvents, `${alarms} alarms for ${calEvents} events`);
+check('calendar: the alarm fires the promised days before the debit', /TRIGGER:-P[23]D/.test(cal2) && !/TRIGGER:-P1D/.test(cal2), (cal2.match(/TRIGGER:-P\dD/g) || []).join(','));
 
 // The card must never claim a price that was never charged.
 const creepPlan = planFor(fixtures.find((f) => f.id === 'fee-creep').sms.join('\n'));
@@ -174,7 +187,9 @@ check('headline split adds up to the total', fivePlan.provenTotal + fivePlan.che
 // The number on the landing page has to be the number the sample produces.
 const landing = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
 const hero = (landing.match(/heroAmount">\u20b9([\d,]+)</) || [])[1];
-check('landing: the hero number equals the sample total', !!hero && hero.replace(/,/g, '') === String(demo.monthlyTotal), `${hero} vs ${demo.monthlyTotal}`);
+check('landing: the hero number equals the proven total', !!hero && hero.replace(/,/g, '') === String(demo.provenTotal), `${hero} vs ${demo.provenTotal}`);
+check('landing: the potential is named on its own line', /\u20b91,499 more may be leaving/.test(landing), 'missing split line');
+check('landing: the unproven card says it may not repeat', /\u20b91,499\/mo if it repeats/.test(landing), 'missing qualifier');
 
 // One reminder per dated debit, so a weekly charge can be ticked per date.
 check('weekly: every dated debit has its own identity', new Set(weekly.upcoming.map((u) => u.id)).size === weekly.upcoming.length && weekly.upcoming.every((u) => String(u.id).includes('@')), JSON.stringify(weekly.upcoming.map((u) => u.id)));
