@@ -66,5 +66,15 @@ check('hindi: the merchant name is left alone', hiCard.preparedText.includes('NE
 check('hindi: the amount in the message is the same', (hiCard.preparedText.match(/[\d,]+/) || [])[0] === (enCard.preparedText.match(/[\d,]+/) || [])[0], `${(hiCard.preparedText.match(/[\d,]+/) || [])[0]}`);
 check('english: the message is still English', !/[\u0900-\u097F]/.test(enCard.preparedText), enCard.preparedText.slice(0, 40));
 
+// No English left in the Hindi report: the amount suffix and the sentence end.
+check('hindi: the amount suffix is not English', !/\/mo\b/.test(t('hi', 'amount.perMonth', { amount: '\u20b91,499' })) && /\/mo\b/.test(t('en', 'amount.perMonth', { amount: '\u20b91,499' })), t('hi', 'amount.perMonth', { amount: '\u20b91,499' }));
+check('hindi: the dated row debit label is Hindi', /[\u0900-\u097F]/.test(t('hi', 'amount.debit', { amount: '\u20b9350' })), t('hi', 'amount.debit', { amount: '\u20b9350' }));
+
+// Every string the page marks for translation has a Hindi version.
+const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const used = [...page.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
+const missingHi = used.filter((k) => !/[\u0900-\u097F]/.test(t('hi', k)) && t('hi', k) === t('en', k));
+check("page: every marked string has a Hindi version", used.length > 20 && missingHi.length === 0, missingHi.join(", "));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

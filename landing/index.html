@@ -147,22 +147,8 @@
 <script>
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var amount = document.getElementById('heroAmount');
-  // The number counts up once, then lands on the exact value written in the page.
-  if (amount && !reduce) {
-    var target = 2267, start = null, done = false;
-    var finish = function () { if (!done) { done = true; amount.textContent = '\u20b92,267'; } };
-    var tick = function (now) {
-      if (done) return;
-      if (start === null) start = now;
-      var t = Math.min(1, (now - start) / 900);
-      amount.textContent = '\u20b9' + Math.round(target * (1 - Math.pow(1 - t, 3))).toLocaleString('en-IN');
-      if (t < 1) requestAnimationFrame(tick); else finish();
-    };
-    amount.textContent = '\u20b90';
-    requestAnimationFrame(tick);
-    setTimeout(finish, 1100);
-  }
+  // The number is final from the first paint. A count-up showed half-finished
+  // figures in screenshots, and a screenshot of this page has to read right.
   if ('IntersectionObserver' in window && !reduce) {
     document.documentElement.classList.add('js');
     var io = new IntersectionObserver(function (entries) {

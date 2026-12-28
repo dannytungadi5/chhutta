@@ -40,7 +40,7 @@ English is the default; Hindi is the only other language offered, because it is 
 - **The rules decide, the model does not.** Whether a charge counts as a leak is decided by deterministic rules over the parsed messages. A model can only lower a finding's confidence. It can never create one, so a wrong or empty model makes the report shorter, not wrong. `eval/wrongmodel.mjs` runs a model that is wrong on purpose and checks exactly that.
 - **No bank login.** It reads only the text you paste or the audio you record. There is no account to connect and no statement to upload.
 - **A message you can send, not a dashboard.** Every finding comes with the cancellation written out, the place it is really cancelled (the UPI app where the mandate was set up), and a calendar reminder for the day before the next debit.
-- **A hard ceiling on spend, in the local pipeline.** The demo and adapter scripts price every call before they make it and refuse anything past `CHHUTTA_CAP`. The deployed worker does not carry that cap: it makes one speech call per request and the page caches the answer, so pressing Listen twice costs nothing. What the worker spends is limited by that cache and by the two routes it exposes, not by a rupee ceiling.
+- **A ceiling on spend, on both paths.** The demo and adapter scripts price every call before they make it and refuse anything past `CHHUTTA_CAP`. The deployed worker carries its own ceiling: a per-source limit per minute, a daily call count and a daily rupee ceiling, priced from Sarvam's list prices before each call, and a refused call answers 429 with a `retry-after`. Those counters live in the colo cache, so they are per data centre rather than global; that is said here rather than implied otherwise. The page also caches each answer, so pressing Listen twice costs nothing.
 
 ## Run it locally
 
@@ -100,11 +100,11 @@ There is no build step. The repository is the site: `index.html` at the root is 
 | --- | --- | --- |
 | Finds the repeating charges | `node eval/run.mjs` | precision 100%, recall 100% over 16 fixtures |
 | Does not flag bills you chose | `node eval/run.mjs` | `committed-bills`: 0 flagged, 3 kept |
-| A wrong model cannot invent a finding | `node eval/wrongmodel.mjs` | 20 checks, 0 failed |
+| A wrong model cannot invent a finding | `node eval/wrongmodel.mjs` | 32 checks, 0 failed |
 | Spend cannot pass the cap | set `CHHUTTA_CAP=0.5` and make a call | refused before the request |
-| Every leak gets a card, and the number equals the cards | `node eval/plan-unit.mjs` | 85 checks, 0 failed |
-| Hindi says the same numbers as English | `node eval/i18n-unit.mjs` | 15 checks, 0 failed |
-| The page works end to end, in both languages | `node eval/e2e-ui.mjs` (needs `puppeteer-core`) | 75 checks, 0 failed |
+| Every leak gets a card, and the number equals the cards | `node eval/plan-unit.mjs` | 95 checks, 0 failed |
+| Hindi says the same numbers as English | `node eval/i18n-unit.mjs` | 18 checks, 0 failed |
+| The page works end to end, in both languages | `node eval/e2e-ui.mjs` (needs `puppeteer-core`) | 76 checks, 0 failed |
 | The speech routes cannot be drained | `node eval/limits-unit.mjs` | 18 checks, 0 failed |
 
 These numbers come from fixtures this project wrote. They are not a measurement on real bank messages, and they are not a claim about accuracy on a real inbox.

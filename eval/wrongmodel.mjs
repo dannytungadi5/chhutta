@@ -42,5 +42,5 @@ for (const f of fixtures) {
   }
 }
 
-console.log(fail ? `${fail} gagal` : `${fixtures.length * 2} lulus, 0 gagal`);
+console.log(fail ? `${fail} failed` : `${fixtures.length * 2} passed, 0 failed`);
 process.exit(fail ? 1 : 0);

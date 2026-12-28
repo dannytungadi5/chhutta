@@ -142,5 +142,39 @@ const alarms = cal2.split('BEGIN:VALARM').length - 1;
 check('calendar: one day-before alarm per event', calEvents > 0 && alarms === calEvents, `${alarms} alarms for ${calEvents} events`);
 check('calendar: the alarm fires a day early', /TRIGGER:-P1D/.test(cal2));
 
+// The card must never claim a price that was never charged.
+const creepPlan = planFor(fixtures.find((f) => f.id === 'fee-creep').sms.join('\n'));
+const creepWhy = (creepPlan.cancels[0] || {}).why || '';
+check('price rise: the card never says each', !/\beach\b/.test(creepWhy), creepWhy);
+check('price rise: the card names the latest amount', /latest/.test(creepWhy), creepWhy);
+
+// Two charges at different amounts prove neither the rhythm nor the price.
+const two = planFor([
+  'Rs.2.00 debited from A/c XX4412 on 20-10-26 to HOTSTAR via UPI. Ref 771001.',
+  'Rs.299.00 debited from A/c XX4412 on 20-11-26 to HOTSTAR via UPI. Ref 771002.',
+].join('\n'));
+check('two charges: the card asks the reader to check', !!(two.cancels[0] || {}).unproven, String((two.cancels[0] || {}).unproven));
+check('two charges: the note says why', /Two charges/.test(((two.cancels[0] || {}).unprovenNote || '')), (two.cancels[0] || {}).unprovenNote);
+
+// A weekly debit lands more than once in thirty days.
+check('weekly: every debit inside 30 days is listed', weekly.upcoming.length >= 4, String(weekly.upcoming.length));
+check('weekly: no row lands past the horizon', weekly.upcoming.every((u) => u.date <= '2027-01-27'), JSON.stringify(weekly.upcoming.map((u) => u.date)));
+check('weekly: the repeat rows are marked', weekly.upcoming.slice(1).every((u) => u.repeat) && !weekly.upcoming[0].repeat);
+
+// A monthly pattern whose debit is missing from the messages says so.
+const gapPlan = planFor([
+  'Rs.499.00 debited from A/c XX4412 on 05-10-26 to GAANA via UPI. Ref 661001.',
+  'Rs.499.00 debited from A/c XX4412 on 05-11-26 to GAANA via UPI. Ref 661002.',
+].join('\n'));
+check('missing debit: the card says a message is missing', /No message after/.test(((gapPlan.cancels[0] || {}).missedNote || '')), (gapPlan.cancels[0] || {}).missedNote);
+
+// One big number, with the part that needs checking named on its own line.
+check('headline split adds up to the total', fivePlan.provenTotal + fivePlan.checkTotal === fivePlan.monthlyTotal, `${fivePlan.provenTotal} + ${fivePlan.checkTotal} vs ${fivePlan.monthlyTotal}`);
+
+// The number on the landing page has to be the number the sample produces.
+const landing = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+const hero = (landing.match(/heroAmount">\u20b9([\d,]+)</) || [])[1];
+check('landing: the hero number equals the sample total', !!hero && hero.replace(/,/g, '') === String(demo.monthlyTotal), `${hero} vs ${demo.monthlyTotal}`);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

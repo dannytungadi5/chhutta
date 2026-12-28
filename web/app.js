@@ -42,7 +42,7 @@ const els = {
   cancels: $('cancels'), moves: $('moves'),
   committedList: $('committedList'), timeline: $('timeline'),
   undoBar: $('undoBar'), undoText: $('undoText'), undoBtn: $('undoBtn'),
-  year: $('year'), share: $('share'), lang: $('lang'),
+  year: $('year'), split: $('split'), share: $('share'), lang: $('lang'),
   leaksEmpty: $('leaksEmpty'), daysEmpty: $('daysEmpty'), chosenEmpty: $('chosenEmpty'),
   icsLeaks: $('icsLeaks'), icsDays: $('icsDays'),
   countLeaks: $('countLeaks'), countDays: $('countDays'), countChosen: $('countChosen'),
@@ -110,6 +110,12 @@ function updateHead(animate) {
     : T('head.none', { debits: state.chargeCount });
   els.kept.hidden = kept === 0;
   els.kept.textContent = T('head.kept', { amount: rupees(kept) });
+  // The total is one number; this line says how much of it rests on a clear
+  // pattern and how much the reader still has to check.
+  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  els.split.hidden = check === 0;
+  els.split.textContent = check ? T('head.split', { proven: rupees(proven), check: rupees(check) }) : '';
   els.year.textContent = total ? T('head.year', { amount: rupees(total * 12) }) : '';
 }
 
@@ -229,9 +235,10 @@ function card(c) {
   howItems[2].textContent = T('card.how.3');
   el.querySelector('.how-cancel p').textContent = T('card.how.rule');
   el.querySelector('.name').textContent = c.merchant;
-  el.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
-  const sentence = (t) => (t && !/[.!?]$/.test(t) ? `${t}.` : t);
-  const bits = [sentence(c.why), c.when, c.priceNote, c.unprovenNote, c.line].filter(Boolean);
+  el.querySelector('.amount').textContent = T('amount.perMonth', { amount: rupees(c.rupeesPerMonth) });
+  // Hindi sentences end in a danda, so they get no Latin full stop added.
+  const sentence = (t) => (t && !/[.!?।]$/.test(t) ? `${t}.` : t);
+  const bits = [sentence(c.why), c.when, c.priceNote, c.missedNote, c.unprovenNote, c.line].filter(Boolean);
   el.querySelector('.why').textContent = bits.join(' ');
   el.querySelector('pre').textContent = c.preparedText;
   if (c.rail) {
@@ -339,7 +346,7 @@ function renderChosen() {
         <button class="ghost promote" type="button"></button>
       </div>`;
     li.querySelector('.name').textContent = c.merchant;
-    li.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
+    li.querySelector('.amount').textContent = T('amount.perMonth', { amount: rupees(c.rupeesPerMonth) });
     li.querySelector('.why').textContent = [c.why, c.nextLabel].filter(Boolean).join('. ');
     li.querySelector('.keep').textContent = kept ? T('chosen.kept') : T('chosen.keep');
     li.querySelector('.promote').textContent = T('chosen.promote');
@@ -435,9 +442,9 @@ function renderTimeline() {
     li.querySelector('.name').textContent = u.merchant;
     // The dated row is about one debit, so it shows that debit, not the
     // monthly equivalent of a weekly charge.
-    li.querySelector('.amount').textContent = u.amount != null ? `${rupees(u.amount)} debit` : `${rupees(u.rupeesPerMonth)}/mo`;
+    li.querySelector('.amount').textContent = u.amount != null ? T('amount.debit', { amount: rupees(u.amount) }) : T('amount.perMonth', { amount: rupees(u.rupeesPerMonth) });
     const tag = li.querySelector('.tag');
-    tag.textContent = u.kind === 'cancel' ? T('tag.leak') : T('tag.chosen');
+    tag.textContent = (u.kind === 'cancel' ? T('tag.leak') : T('tag.chosen')) + (u.repeat ? ` · ${T('days.repeat')}` : '');
     tag.classList.add(u.kind === 'cancel' ? 'tag-leak' : 'tag-chosen');
     li.querySelector('input').addEventListener('change', (e) => {
       if (e.target.checked) state.reminded.add(u.key);

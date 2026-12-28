@@ -81,14 +81,18 @@ export function nextChargeFor(cand, today, lang = 'en') {
 
   if (last && cand.cadence) {
     let expected = stepForward(last.date, cand.cadence);
+    let skipped = 0;
     for (let guard = 0; expected <= today && guard < 240; guard++) {
       expected = stepForward(expected, cand.cadence);
+      skipped++;
     }
     return {
       nextDate: expected,
       nextAmount: last.amount,
       isEstimate: true,
       lastDate: last.date,
+      // The pattern says a debit should have landed and no message shows it.
+      missed: skipped > 0,
       when: t(lang, 'when.estimate', { date: pretty(last.date, lang), rough: rough(expected, lang) }),
       label: `expected ${rough(expected, lang)}`,
       textAnchor: { date: last.date, upcoming: false },
@@ -128,8 +132,13 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
       unprovenNote: c.unproven
         ? c.count === 1
           ? t(lang, 'note.unprovenOne')
-          : t(lang, 'note.unprovenMany', { count: c.count })
+          : c.count === 2 && c.priceRose
+            ? t(lang, 'note.unprovenTwo')
+            : t(lang, 'note.unprovenMany', { count: c.count })
         : null,
+      // A debit the pattern expects but the messages never show.
+      missedNote: next.missed ? t(lang, 'note.missed', { date: pretty(next.lastDate, lang) }) : null,
+      cadence: c.cadence,
       priceNote: c.priceRose ? t(lang, 'note.priceRose', { first: rupees(c.first), latest: rupees(c.latest) }) : null,
       // Where the money actually runs, and the messages that prove the charge.
       rail: railText(c.charges, lang),
@@ -147,6 +156,7 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
     return {
       kind: 'chosen',
       key: d.key,
+      cadence: d.cadence,
       merchant: cleanName(d.merchant),
       rupeesPerMonth: Math.round(monthlyEquivalent(d)),
       nextDate: next.nextDate,
@@ -177,26 +187,46 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
 
   // What the next 30 days hold, dated. Leaks and chosen bills sit side by side
   // because the bank warns about both, and both can be stopped.
+  // A weekly debit lands four times in thirty days, so the dated list shows all
+  // four instead of quietly showing one. Monthly and yearly land once.
   const horizon = addDays(today, 30);
-  const upcoming = [...cancels, ...committed]
-    .filter((x) => x.nextDate && x.nextDate >= today && x.nextDate <= horizon)
-    .map((x) => ({
-      key: x.key,
-      merchant: x.merchant,
-      date: x.nextDate,
-      amount: x.nextAmount,
-      isEstimate: x.nextIsEstimate,
-      label: x.nextLabel,
-      rupeesPerMonth: x.rupeesPerMonth,
-      kind: x.kind,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = [];
+  for (const x of [...cancels, ...committed]) {
+    if (!x.nextDate || x.nextDate < today) continue;
+    let date = x.nextDate;
+    let repeat = false;
+    for (let guard = 0; date && date <= horizon && guard < 12; guard++) {
+      upcoming.push({
+        key: x.key,
+        merchant: x.merchant,
+        date,
+        amount: x.nextAmount,
+        isEstimate: x.nextIsEstimate,
+        label: x.nextLabel,
+        rupeesPerMonth: x.rupeesPerMonth,
+        kind: x.kind,
+        repeat,
+      });
+      repeat = true;
+      if (x.cadence === 'weekly') date = addDays(date, 7);
+      else if (x.cadence === 'monthly') date = addMonths(date, 1);
+      else break;
+    }
+  }
+  upcoming.sort((a, b) => a.date.localeCompare(b.date));
+
+  // The big number stays one number, but it says how much of it rests on a
+  // clear pattern and how much still needs the reader to check the cycle.
+  const provenTotal = cancels.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const checkTotal = cancels.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
 
   return {
     headline: cancels.length
       ? `${rupees(monthlyTotal)} a month leaves without asking`
       : 'No leaks found in what you gave us',
     monthlyTotal,
+    provenTotal,
+    checkTotal,
     cancels,
     moves,
     committed,

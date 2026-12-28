@@ -54,5 +54,5 @@ for (const r of rows) {
   }
 }
 console.log(`\nprecision ${(precision * 100).toFixed(1)}%  recall ${(recall * 100).toFixed(1)}%  fixtures ${rows.length}`);
-console.log(`${pass} lulus, ${fail} gagal`);
+console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

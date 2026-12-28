@@ -58,11 +58,11 @@
       <p class="lede" data-i18n="hero.lede">Paste three months of bank messages. Chhutta reads every debit, names the ones you forgot, and writes the message that cancels each one.</p>
     </div>
     <aside id="how" class="hero-side">
-      <p class="side-label"><span class="pip"></span>How it works</p>
+      <p class="side-label"><span class="pip"></span><span data-i18n="how.label">How it works</span></p>
       <ol class="steps">
-        <li><span class="step-ic"><svg class="ic"><use href="#i-paste"/></svg></span><div><b>Paste three months</b><span>Any message that mentions a debit.</span></div></li>
-        <li><span class="step-ic"><svg class="ic"><use href="#i-list"/></svg></span><div><b>Every debit is read</b><span>Who charged, how often, and whether the bank calls it a mandate.</span></div></li>
-        <li><span class="step-ic"><svg class="ic"><use href="#i-send"/></svg></span><div><b>You get one number</b><span>The cancellations, the message to send, and the reminder.</span></div></li>
+        <li><span class="step-ic"><svg class="ic"><use href="#i-paste"/></svg></span><div><b data-i18n="how.1.title">Paste three months</b><span data-i18n="how.1.text">Any message that mentions a debit.</span></div></li>
+        <li><span class="step-ic"><svg class="ic"><use href="#i-list"/></svg></span><div><b data-i18n="how.2.title">Every debit is read</b><span data-i18n="how.2.text">Who charged, how often, and whether the bank calls it a mandate.</span></div></li>
+        <li><span class="step-ic"><svg class="ic"><use href="#i-send"/></svg></span><div><b data-i18n="how.3.title">You get one number</b><span data-i18n="how.3.text">The cancellations, the message to send, and the reminder.</span></div></li>
       </ol>
     </aside>
   </section>
@@ -90,6 +90,7 @@
         </div>
         <p id="sub" class="sub"></p>
         <p id="year" class="year-line"></p>
+        <p id="split" class="split-line" hidden></p>
         <p id="kept" class="kept-line" hidden></p>
         <button id="share" class="ghost share" type="button"><svg class="ic"><use href="#i-copy"/></svg><span data-i18n="share.button">Copy the one-line summary</span></button>
         <p id="undoBar" class="undo-bar" hidden><span id="undoText"></span><button id="undoBtn" class="ghost" type="button" data-i18n="undo.button">Undo</button></p>
@@ -125,11 +126,11 @@
 
   <div class="container below">
     <section id="limits" class="limits reveal">
-      <h2><svg class="ic"><use href="#i-eye-off"/></svg>What Chhutta does not do</h2>
+      <h2><svg class="ic"><use href="#i-eye-off"/></svg><span data-i18n="limits.title">What Chhutta does not do</span></h2>
       <ul>
-        <li><svg class="ic"><use href="#i-info"/></svg><span>It does not cancel anything for you. It writes the message and sets the reminder.</span></li>
-        <li><svg class="ic"><use href="#i-eye-off"/></svg><span>It cannot see your account. It only reads what you paste or say here.</span></li>
-        <li><svg class="ic"><use href="#i-shield"/></svg><span>It is not financial advice.</span></li>
+        <li><svg class="ic"><use href="#i-info"/></svg><span data-i18n="limits.1">It does not cancel anything for you. It writes the message and sets the reminder.</span></li>
+        <li><svg class="ic"><use href="#i-eye-off"/></svg><span data-i18n="limits.2">It cannot see your account. It only reads what you paste or say here.</span></li>
+        <li><svg class="ic"><use href="#i-shield"/></svg><span data-i18n="limits.3">It is not financial advice.</span></li>
       </ul>
     </section>
   </div>
@@ -138,7 +139,7 @@
 <footer class="foot">
   <div class="container">
     <span class="mark"><svg class="coin" width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="cf"><rect width="48" height="48" rx="11"/></clipPath></defs><rect width="48" height="48" rx="11" fill="#0c5732"/><g clip-path="url(#cf)"><path d="M0 0h48v24.5c-3.8 2.6-7.8 3.1-11.4 1.5-3.6-1.6-6.1-1-7.6 1.6-1.4 2.4-1.9 7.4-2.9 9.9-1.2 3-6.6 3-7.8 0-1-2.5-1.5-7.5-2.9-9.9-1.5-2.6-4-3.2-7.6-1.6C6.2 27.6 2.4 27.1 0 24.5Z" fill="#dfff3c"/><circle cx="23" cy="43.6" r="2.9" fill="#dfff3c"/></g></svg>Chhutta</span>
-    <span>Messages are read on this device. A voice clip you record, or a message you ask to hear, goes to Sarvam and comes straight back. Nothing is stored.</span>
+    <span data-i18n="foot.privacy">Messages are read on this device. A voice clip you record, or a message you ask to hear, goes to Sarvam and comes straight back. Nothing is stored.</span>
   </div>
 </footer>
 <script>

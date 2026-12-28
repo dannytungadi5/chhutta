@@ -356,7 +356,8 @@ try {
   const hiMessage = await hi.$eval('#cancels .card pre', (el) => el.textContent);
   const hiCardCount = await hi.$$eval('#cancels .card', (els) => els.length);
   check('hindi: the number does not change', hiTotal === enTotal && hiTotal === 2267, `${enTotal} -> ${hiTotal}`);
-  check('hindi: the card amount does not change', hiDate === enDate, `${enDate} -> ${hiDate}`);
+  check('hindi: the card amount keeps the same number', (hiDate.match(/[\d,]+/) || [])[0] === (enDate.match(/[\d,]+/) || [])[0], `${enDate} -> ${hiDate}`);
+  check('hindi: the card amount has no English suffix', !/\/mo\b/.test(hiDate) && /\/mo\b/.test(enDate), `${enDate} -> ${hiDate}`);
   check('hindi: the same three cards', hiCardCount === 3, `${hiCardCount}`);
   check('hindi: the interface is in Devanagari', /[\u0900-\u097F]/.test(hiTab) && /[\u0900-\u097F]/.test(hiCopy), `${hiTab} / ${hiCopy}`);
   check('hindi: the cancellation message is in Hindi and keeps the merchant', /[\u0900-\u097F]/.test(hiMessage) && /CULT FIT/.test(hiMessage), hiMessage.slice(0, 40));

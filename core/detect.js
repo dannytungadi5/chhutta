@@ -57,11 +57,11 @@ export function classifyMerchant(key, list) {
     if (monthly >= 1 && (spread <= 1.15 || rising)) {
       score += 0.55;
       cadence = 'monthly';
-      reasons.push(`charged ${list.length} times, ${Math.round(latest)} each, monthly`);
+      reasons.push(`charged ${list.length} times, latest \u20b9${Math.round(latest)}, monthly`);
     } else if (weekly >= 1 && spread <= 1.15) {
       score += 0.5;
       cadence = 'weekly';
-      reasons.push(`charged weekly, ${list.length} times, ${Math.round(latest)} each`);
+      reasons.push(`charged weekly, ${list.length} times, latest \u20b9${Math.round(latest)}`);
     } else if (yearly >= 1) {
       score += 0.45;
       cadence = 'yearly';
@@ -99,7 +99,8 @@ export function classifyMerchant(key, list) {
     priceRose,
     // No gap between two charges means no proven rhythm. The card says so
     // instead of quietly claiming a monthly bill.
-    unproven: !cadence,
+    // Two charges at different amounts prove neither the rhythm nor the price.
+    unproven: !cadence || (list.length === 2 && priceRose),
     cadence,
     score: Math.min(1, Number(score.toFixed(2))),
     reasons,
