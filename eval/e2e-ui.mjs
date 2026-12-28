@@ -110,14 +110,57 @@ try {
   await page.click('#cancels .card .tick');
   await settle(900);
   check('tick: number drops by that card', money(await total()) === leakSum - first, `${await total()} after ₹${first}`);
-  check('tick: card marked done', await page.$eval('#cancels .card', (el) => el.classList.contains('done')));
+  check('tick: card marked done', await page.$$eval('#cancels .card.done', (els) => els.length === 1));
+  const provenHead = await page.$$eval('#cancels .group-head', (els) => els.map((e) => e.textContent));
+  check(
+    'tick: the proven subtotal follows the headline',
+    provenHead.length > 0 && money(provenHead[0]) === money(await total()),
+    `${provenHead[0]} vs ${await total()}`,
+  );
   const keptText = await page.$eval('#kept', (el) => el.textContent);
   check('tick: kept line shows the amount', !(await page.$eval('#kept', (el) => el.hidden)) && money(keptText) === first, keptText);
 
-  await page.click('#cancels .card .tick');
+  await page.click('#cancels .card.done .tick');
   await settle(900);
   check('untick: number comes back', money(await total()) === leakSum, await total());
   check('untick: kept line hidden again', await page.$eval('#kept', (el) => el.hidden));
+
+  /* ---------- only unproven money left ---------- */
+  // Ticking every proven card leaves only money that may be leaving. A ₹0
+  // headline there would read as "you are safe", so the page says it in words.
+  await page.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.getElementById('result').hidden && document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
+  await settle();
+  const provenCards = await page.$$eval('#cancels .card:not(.unproven)', (els) => els.length);
+  check('sample: two proven cards and one to check', provenCards === 2 && (await page.$$eval('#cancels .card.unproven', (els) => els.length)) === 1, `${provenCards}`);
+  for (let k = 0; k < provenCards; k++) {
+    await page.click('#cancels .card:not(.unproven) .tick');
+    await settle(700);
+  }
+  await settle(400);
+  check('all unproven: no zero headline', (await page.$eval('#total', (el) => el.textContent)) === '');
+  check(
+    'all unproven: the line says no pattern is confirmed yet',
+    /No monthly pattern is confirmed yet/.test(await page.$eval('#sub', (el) => el.textContent)),
+    await page.$eval('#sub', (el) => el.textContent),
+  );
+  check(
+    'all unproven: the potential is still named',
+    money(await page.$eval('#split', (el) => el.textContent)) === 1499,
+    await page.$eval('#split', (el) => el.textContent),
+  );
+  for (let k = 0; k < provenCards; k++) {
+    await page.click('#cancels .card.done .tick');
+    await settle(700);
+  }
+  await settle(400);
+  check('all unproven: untick brings the number back', money(await total()) === 768, await total());
+  // Back to the messages the next checks were written against.
+  await page.evaluate((text) => {
+    document.getElementById('sms').value = text;
+    document.getElementById('go').click();
+  }, many);
+  await settle(900);
 
   /* ---------- the three tabs ---------- */
   check('tabs: leaks panel open first', await page.$eval('#panel-leaks', (el) => !el.hidden) && (await page.$eval('#panel-days', (el) => el.hidden)));

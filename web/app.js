@@ -39,6 +39,7 @@ const page = document.querySelector('.page');
 const els = {
   sms: $('sms'), go: $('go'), sample: $('sample'), read: $('read'), note: $('note'),
   result: $('result'), total: $('total'), sub: $('sub'), kept: $('kept'),
+  headline: document.querySelector('.headline'),
   cancels: $('cancels'), moves: $('moves'),
   committedList: $('committedList'), timeline: $('timeline'),
   undoBar: $('undoBar'), undoText: $('undoText'), undoBtn: $('undoBtn'),
@@ -61,6 +62,7 @@ const state = {
   ticked: new Set(),
   kept: new Set(),
   reminded: new Set(),
+  remindBackup: new Map(),
   tab: 'leaks',
   shown: 0,
   lastMove: null,
@@ -100,25 +102,36 @@ function setTotal(target, animate) {
 }
 
 function updateHead(animate) {
+  // The number, the count and the subtotals all come from this one list: the
+  // cards that are still open. A ticked card leaves the list, so it leaves the
+  // number and the count with it.
   const open = state.leaks.filter((c) => !state.ticked.has(c.key));
-  const done = state.leaks.filter((c) => state.ticked.has(c.key));
-  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  const total = proven;
-  const kept = done.reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  setTotal(total, animate);
-  els.sub.textContent = state.leaks.length
-    ? T(state.leaks.length === 1 ? 'head.leaksOne' : 'head.leaks', { count: state.leaks.length, debits: state.chargeCount })
-    : T('head.none', { debits: state.chargeCount });
+  const provenCards = open.filter((c) => !c.unproven);
+  const checkCards = open.filter((c) => c.unproven);
+  const sum = (list) => list.reduce((s, c) => s + c.rupeesPerMonth, 0);
+  const proven = sum(provenCards);
+  const check = sum(checkCards);
+  const kept = state.leaks.filter((c) => state.ticked.has(c.key)).reduce((s, c) => s + c.rupeesPerMonth, 0);
+  // Nothing proven but something to check: a zero would read as "you are safe",
+  // so the headline says what is true and the potential is named separately.
+  const noPattern = proven === 0 && check > 0;
+  const allTicked = state.leaks.length > 0 && open.length === 0;
+  els.headline.classList.toggle('empty', noPattern);
+  if (noPattern) els.total.textContent = '';
+  else setTotal(proven, animate);
+  if (noPattern) els.sub.textContent = T('head.noPattern');
+  else if (allTicked) els.sub.textContent = T('head.allTicked');
+  else if (state.leaks.length) els.sub.textContent = T(open.length === 1 ? 'head.leaksOne' : 'head.leaks', { count: open.length, debits: state.chargeCount });
+  else els.sub.textContent = T('head.none', { debits: state.chargeCount });
   els.kept.hidden = kept === 0;
   els.kept.textContent = T('head.kept', { amount: rupees(kept) });
   // The number above is only what a clear pattern proves. Money that may be
   // leaving is named separately, so the big number never overstates.
   els.split.hidden = check === 0;
-  els.split.textContent = check ? T('head.split', { proven: rupees(proven), check: rupees(check) }) : '';
-  els.year.textContent = total ? T('head.year', { amount: rupees(total * 12) }) : '';
+  els.split.textContent = check ? T(proven ? 'head.split' : 'head.splitNone', { proven: rupees(proven), check: rupees(check) }) : '';
+  els.year.textContent = proven ? T('head.year', { amount: rupees(proven * 12) }) : '';
   els.yearCheck.hidden = check === 0;
-  els.yearCheck.textContent = check ? T('head.yearCheck', { amount: rupees(check * 12) }) : '';
+  els.yearCheck.textContent = check ? T(proven ? 'head.yearCheck' : 'head.yearCheckOnly', { amount: rupees(check * 12) }) : '';
 }
 
 // A leak the reader has ticked off is done: it leaves the dated list and its
@@ -169,30 +182,37 @@ function groupHead(label, amount) {
 
 function renderLeaks() {
   els.cancels.innerHTML = '';
-  // Two groups, each with its own subtotal, so the two numbers above the cards
-  // are the sums of the cards the reader can see.
-  const provenCards = state.leaks.filter((c) => !c.unproven);
-  const checkCards = state.leaks.filter((c) => c.unproven);
+  // Three groups, and every header's number is the sum of the cards drawn
+  // under it. A ticked card moves to the ticked group, so a subtotal can never
+  // count a card that the headline has already dropped.
+  const open = state.leaks.filter((c) => !state.ticked.has(c.key));
+  const provenCards = open.filter((c) => !c.unproven);
+  const checkCards = open.filter((c) => c.unproven);
+  const tickedCards = state.leaks.filter((c) => state.ticked.has(c.key));
   const sum = (list) => list.reduce((s, c) => s + c.rupeesPerMonth, 0);
-  if (provenCards.length) els.cancels.appendChild(groupHead(T('head.groupProven'), sum(provenCards)));
-  let drawn = 0;
-  [...provenCards, ...checkCards].forEach((c, i) => {
-    const el = card(c);
-    if (!REDUCE) {
-      el.style.animationDelay = 120 + i * 90 + 'ms';
-      // Safety net: if animation frames never arrive, the card still shows.
-      setTimeout(() => {
-        el.style.animation = 'none';
-        el.style.opacity = el.classList.contains('done') ? '0.62' : '1';
-        el.style.transform = 'none';
-      }, 700 + i * 90);
+  const groups = [
+    [T('head.groupProven'), provenCards],
+    [T('head.groupCheck'), checkCards],
+    [T('head.groupTicked'), tickedCards],
+  ].filter(([, list]) => list.length);
+  let i = 0;
+  for (const [label, list] of groups) {
+    els.cancels.appendChild(groupHead(label, sum(list)));
+    for (const c of list) {
+      const el = card(c);
+      if (!REDUCE) {
+        el.style.animationDelay = 120 + i * 90 + 'ms';
+        // Safety net: if animation frames never arrive, the card still shows.
+        setTimeout(() => {
+          el.style.animation = 'none';
+          el.style.opacity = el.classList.contains('done') ? '0.62' : '1';
+          el.style.transform = 'none';
+        }, 700 + i * 90);
+      }
+      i++;
+      els.cancels.appendChild(el);
     }
-    if (c.unproven && drawn === provenCards.length) {
-      els.cancels.appendChild(groupHead(T('head.groupCheck'), sum(checkCards)));
-    }
-    drawn++;
-    els.cancels.appendChild(el);
-  });
+  }
 
   els.moves.innerHTML = '';
   for (const m of state.moves) els.moves.appendChild(moveCard(m));
@@ -297,12 +317,20 @@ function card(c) {
   }
 
   el.querySelector('.tickbox').addEventListener('change', (e) => {
-    if (e.target.checked) state.ticked.add(c.key);
-    else state.ticked.delete(c.key);
-    el.classList.toggle('done', e.target.checked);
-    el.style.opacity = e.target.checked ? '0.62' : '1';
-    if (e.target.checked) state.reminded.delete(c.key);
-    els.icsLeaks.hidden = !state.leaks.some((x) => !state.ticked.has(x.key) && x.nextDate);
+    // One merchant, every date. A weekly charge has four rows in the next 30
+    // days, so ticking its card clears the reminder on all of them, and
+    // unticking puts back exactly the reminders that were on before.
+    const rows = state.upcoming.filter((u) => u.key === c.key);
+    if (e.target.checked) {
+      state.ticked.add(c.key);
+      state.remindBackup.set(c.key, rows.filter((u) => state.reminded.has(u.id)).map((u) => u.id));
+      for (const u of rows) state.reminded.delete(u.id);
+    } else {
+      state.ticked.delete(c.key);
+      for (const id of state.remindBackup.get(c.key) || []) state.reminded.add(id);
+      state.remindBackup.delete(c.key);
+    }
+    renderLeaks();
     renderTimeline();
     updateHead(true);
   });
@@ -393,8 +421,8 @@ function promote(key) {
   const [item] = state.chosen.splice(i, 1);
   state.kept.delete(key);
   state.leaks.push({ ...item, kind: 'cancel' });
-  const dated = state.upcoming.find((u) => u.key === key);
-  if (dated) dated.kind = 'cancel';
+  // Every dated debit of that merchant moves with the card, not just the first.
+  for (const u of state.upcoming) if (u.key === key) u.kind = 'cancel';
   state.lastMove = { key, index: i, item };
   renderLeaks();
   renderChosen();
@@ -423,8 +451,7 @@ function undoMove() {
   if (i >= 0) state.leaks.splice(i, 1);
   state.ticked.delete(last.key);
   state.chosen.splice(Math.min(last.index, state.chosen.length), 0, last.item);
-  const dated = state.upcoming.find((u) => u.key === last.key);
-  if (dated) dated.kind = 'chosen';
+  for (const u of state.upcoming) if (u.key === last.key) u.kind = 'chosen';
   hideUndo();
   renderLeaks();
   renderChosen();
@@ -576,12 +603,21 @@ els.lang.addEventListener('change', (e) => applyLang(e.target.value));
 // no bank, no date.
 els.share.addEventListener('click', async () => {
   const open = state.leaks.filter((c) => !state.ticked.has(c.key));
-  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  const count = open.length;
-  const line =
-    T(count === 1 ? 'share.lineOne' : 'share.line', { amount: rupees(proven), count }) +
-    (check ? ` ${T('share.lineCheck', { amount: rupees(check) })}` : '');
+  const provenCards = open.filter((c) => !c.unproven);
+  const checkCards = open.filter((c) => c.unproven);
+  const sum = (list) => list.reduce((s, c) => s + c.rupeesPerMonth, 0);
+  const proven = sum(provenCards);
+  const check = sum(checkCards);
+  // The count is the number of cards behind the amount, never the number of
+  // cards on the page, so the sentence cannot claim three subscriptions for a
+  // figure that two of them make up.
+  const count = provenCards.length;
+  const line = proven
+    ? T(count === 1 ? 'share.lineOne' : 'share.line', { amount: rupees(proven), count }) +
+      (check ? ` ${T('share.lineCheck', { amount: rupees(check) })}` : '')
+    : check
+      ? T('share.lineNone', { amount: rupees(check) })
+      : T('share.lineNothing');
   const label = els.share.querySelector('span');
   try {
     await navigator.clipboard.writeText(line);
@@ -664,6 +700,7 @@ els.go.addEventListener('click', () => {
   state.ticked = new Set();
   state.kept = new Set();
   state.reminded = new Set(plan.upcoming.map((u) => u.id));
+  state.remindBackup = new Map();
   state.shown = 0;
 
   render(plan);

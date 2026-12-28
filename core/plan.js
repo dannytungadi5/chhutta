@@ -300,10 +300,20 @@ function cancellationText(merchant, anchor, lang = 'en') {
  * Takes {merchant, date, isEstimate} items, so the report and the dated list
  * build their calendar from the same function.
  */
+/**
+ * A UID that stays the same for the same merchant and the same charge date, so
+ * a second download updates the calendar event instead of adding a duplicate.
+ */
+function slug(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'bill';
+}
+
 export function remindersIcs(items, today = localToday()) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const events = [];
-  let i = 0;
   for (const c of items || []) {
     const date = c && (c.date || c.nextDate);
     if (!date) continue;
@@ -314,7 +324,7 @@ export function remindersIcs(items, today = localToday()) {
     const what = c.isEstimate || c.nextIsEstimate ? `Cancel ${c.merchant} before the next charge (expected)` : `Cancel ${c.merchant} before it charges`;
     events.push([
       'BEGIN:VEVENT',
-      `UID:chhutta-cancel-${i}@chhutta.app`,
+      `UID:chhutta-${slug(c.merchant)}-${date}@chhutta.app`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${d}`,
       `SUMMARY:${what}`,
@@ -327,7 +337,6 @@ export function remindersIcs(items, today = localToday()) {
       'END:VALARM',
       'END:VEVENT',
     ].join('\r\n'));
-    i++;
   }
   if (!events.length) return null;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//chhutta//report//EN', ...events, 'END:VCALENDAR'].join('\r\n');

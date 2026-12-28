@@ -449,3 +449,13 @@ html.js .reveal.in { opacity: 1; transform: none; transition: opacity 520ms var(
   html.js .reveal { opacity: 1; transform: none; }
   .card:hover { transform: none; }
 }
+
+/* Nothing proven yet: the headline says so in words instead of showing ₹0. */
+.headline.empty .big,
+.headline.empty .per {
+  display: none;
+}
+
+.days-note {
+  margin-top: -2px;
+}
