@@ -141,7 +141,9 @@ function visibleUpcoming() {
 }
 
 function updateCounts() {
-  els.countLeaks.textContent = String(state.leaks.length);
+  // The badge counts what the list shows: a ticked card is done, not open, so
+  // the badge and the line above it come from the same cards.
+  els.countLeaks.textContent = String(state.leaks.filter((c) => !state.ticked.has(c.key)).length);
   els.countDays.textContent = String(visibleUpcoming().length);
   els.countChosen.textContent = String(state.chosen.length);
 }
@@ -450,6 +452,10 @@ function undoMove() {
   const i = state.leaks.findIndex((c) => c.key === last.key);
   if (i >= 0) state.leaks.splice(i, 1);
   state.ticked.delete(last.key);
+  // Undo has to put the reminders back exactly as they were, the same way
+  // unticking a card does, or a bill returns with every date silenced.
+  for (const id of state.remindBackup.get(last.key) || []) state.reminded.add(id);
+  state.remindBackup.delete(last.key);
   state.chosen.splice(Math.min(last.index, state.chosen.length), 0, last.item);
   for (const u of state.upcoming) if (u.key === last.key) u.kind = 'chosen';
   hideUndo();
@@ -490,6 +496,18 @@ function renderTimeline() {
       li.querySelector('.day').after(soon);
     }
     li.querySelector('.name').textContent = u.merchant;
+    // A reminder lands two days before a dated debit, three before an expected
+    // one. If that day is already past, no alarm can reach the reader first,
+    // and the row says so instead of promising one.
+    const lead = u.isEstimate ? 3 : 2;
+    const alarmDay = new Date(Date.parse(`${u.date}T00:00:00Z`) - lead * 86400000).toISOString().slice(0, 10);
+    if (alarmDay <= localToday()) {
+      li.classList.add('late-alarm');
+      const late = document.createElement('span');
+      late.className = 'late-chip';
+      late.textContent = T('row.lateAlarm');
+      li.appendChild(late);
+    }
     // The dated row is about one debit, so it shows that debit, not the
     // monthly equivalent of a weekly charge.
     li.querySelector('.amount').textContent = u.amount != null ? T('amount.debit', { amount: rupees(u.amount) }) : T('amount.perMonth', { amount: rupees(u.rupeesPerMonth) });

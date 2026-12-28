@@ -459,3 +459,16 @@ html.js .reveal.in { opacity: 1; transform: none; transition: opacity 520ms var(
 .days-note {
   margin-top: -2px;
 }
+
+/* A reminder that cannot arrive before the debit says so, on its own line. */
+.day-row .late-chip {
+  flex: 1 0 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  width: fit-content;
+  background: rgba(190, 90, 20, 0.1);
+  color: #8a4a10;
+  border: 1px solid rgba(190, 90, 20, 0.2);
+}
