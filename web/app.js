@@ -1,8 +1,9 @@
 import { parseStatements } from '/core/parse.js';
 import { detectCandidates, findDateClash } from '/core/detect.js';
 import { decide } from '/core/decide.js';
-import { buildPlan, remindersIcs, rupees, pretty } from '/core/plan.js';
+import { buildPlan, remindersIcs, rupees, pretty, localToday } from '/core/plan.js';
 import { createRecorder } from '/web/recorder.js';
+import { LANGS, t, isLang, speechLangOf } from '/core/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 // Set by the build: true when the page ships with the two Sarvam routes behind it.
@@ -12,6 +13,20 @@ const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function inr(n) {
   return '\u20b9' + Math.round(n).toLocaleString('en-IN');
 }
+
+// The reader's language. Fixed templates, no model, and numbers are values.
+const LANG_KEY = 'chhutta.lang';
+function currentLang() {
+  const saved = (() => {
+    try {
+      return localStorage.getItem(LANG_KEY);
+    } catch {
+      return null;
+    }
+  })();
+  return isLang(saved) ? saved : 'en';
+}
+const T = (key, values) => t(state.lang, key, values);
 
 const setRead = (text) => {
   const label = els.read.querySelector('.lbl');
@@ -26,6 +41,8 @@ const els = {
   result: $('result'), total: $('total'), sub: $('sub'), kept: $('kept'),
   cancels: $('cancels'), moves: $('moves'),
   committedList: $('committedList'), timeline: $('timeline'),
+  undoBar: $('undoBar'), undoText: $('undoText'), undoBtn: $('undoBtn'),
+  year: $('year'), share: $('share'), lang: $('lang'),
   leaksEmpty: $('leaksEmpty'), daysEmpty: $('daysEmpty'), chosenEmpty: $('chosenEmpty'),
   icsLeaks: $('icsLeaks'), icsDays: $('icsDays'),
   countLeaks: $('countLeaks'), countDays: $('countDays'), countChosen: $('countChosen'),
@@ -46,6 +63,8 @@ const state = {
   reminded: new Set(),
   tab: 'leaks',
   shown: 0,
+  lastMove: null,
+  lang: currentLang(),
 };
 
 /* ---------- the number ---------- */
@@ -87,15 +106,22 @@ function updateHead(animate) {
   const kept = done.reduce((sum, c) => sum + c.rupeesPerMonth, 0);
   setTotal(total, animate);
   els.sub.textContent = state.leaks.length
-    ? `${state.leaks.length} ${state.leaks.length === 1 ? 'leak' : 'leaks'} found in ${state.chargeCount} debits.`
-    : `No leaks found in ${state.chargeCount} debits.`;
+    ? T(state.leaks.length === 1 ? 'head.leaksOne' : 'head.leaks', { count: state.leaks.length, debits: state.chargeCount })
+    : T('head.none', { debits: state.chargeCount });
   els.kept.hidden = kept === 0;
-  els.kept.textContent = `${rupees(kept)} a month you keep`;
+  els.kept.textContent = T('head.kept', { amount: rupees(kept) });
+  els.year.textContent = total ? T('head.year', { amount: rupees(total * 12) }) : '';
+}
+
+// A leak the reader has ticked off is done: it leaves the dated list and its
+// reminder goes with it, so the two tabs never disagree.
+function visibleUpcoming() {
+  return state.upcoming.filter((u) => !(u.kind === 'cancel' && state.ticked.has(u.key)));
 }
 
 function updateCounts() {
   els.countLeaks.textContent = String(state.leaks.length);
-  els.countDays.textContent = String(state.upcoming.length);
+  els.countDays.textContent = String(visibleUpcoming().length);
   els.countChosen.textContent = String(state.chosen.length);
 }
 
@@ -160,7 +186,7 @@ function card(c) {
       <label class="tick">
         <input type="checkbox" class="tickbox"${ticked ? ' checked' : ''} />
         <span class="tick-ui"><svg class="ic"><use href="#i-check"/></svg></span>
-        <span class="tick-text">Mark as done</span>
+        <span class="tick-text"></span>
       </label>
       <span class="name"></span>
       <span class="amount"></span>
@@ -168,31 +194,87 @@ function card(c) {
     <p class="why"></p>
     <pre></pre>
     <div class="acts">
-      <button class="ghost copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy the message</span></button>
-      <button class="ghost play" type="button" title="Hear it read out by Sarvam"><svg class="ic"><use href="#i-play"/></svg><span>Listen</span></button>
+      <button class="ghost copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span></span></button>
+      <button class="ghost play" type="button" title="Hear it read out by Sarvam"><svg class="ic"><use href="#i-play"/></svg><span></span></button>
     </div>
+    <details class="firm">
+      <summary></summary>
+      <pre class="firm-text"></pre>
+      <button class="ghost copy-firm" type="button"><svg class="ic"><use href="#i-copy"/></svg><span></span></button>
+    </details>
+    <details class="evidence">
+      <summary></summary>
+      <ul class="evidence-list"></ul>
+    </details>
     <details class="how-cancel">
-      <summary>Cancel it in your UPI app</summary>
+      <summary></summary>
       <ol>
-        <li>Open the app the mandate was set up in: Google Pay, PhonePe, Paytm, or your bank's own app.</li>
-        <li>Go to Profile or Settings, then AutoPay, Mandates or Subscriptions.</li>
-        <li>Pick this merchant, tap Cancel or Revoke, and confirm with your UPI PIN.</li>
+        <li></li>
+        <li></li>
+        <li></li>
       </ol>
-      <p>Your bank has to tell you at least 24 hours before every debit on a mandate, and that message is your chance to skip one payment without closing the whole thing.</p>
+      <p></p>
     </details>`;
 
+  el.querySelector('.tick-text').textContent = T('card.tick');
+  el.querySelector('.copy span').textContent = T('card.copy');
+  el.querySelector('.play span').textContent = T('card.listen');
+  el.querySelector('.firm summary').textContent = T('card.firm.summary');
+  el.querySelector('.copy-firm span').textContent = T('card.firm.copy');
+  el.querySelector('.evidence summary').textContent = T('card.evidence.summary');
+  el.querySelector('.how-cancel summary').textContent = T('card.how.summary');
+  const howItems = el.querySelectorAll('.how-cancel ol li');
+  howItems[0].textContent = T('card.how.1');
+  howItems[1].textContent = T('card.how.2');
+  howItems[2].textContent = T('card.how.3');
+  el.querySelector('.how-cancel p').textContent = T('card.how.rule');
   el.querySelector('.name').textContent = c.merchant;
   el.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
-  const base = c.when ? `${c.why}. ${c.when}` : c.why;
-  el.querySelector('.why').textContent = c.line ? `${base} ${c.line}` : base;
+  const sentence = (t) => (t && !/[.!?]$/.test(t) ? `${t}.` : t);
+  const bits = [sentence(c.why), c.when, c.priceNote, c.unprovenNote, c.line].filter(Boolean);
+  el.querySelector('.why').textContent = bits.join(' ');
   el.querySelector('pre').textContent = c.preparedText;
+  if (c.rail) {
+    const chip = document.createElement('span');
+    chip.className = 'rail';
+    chip.textContent = c.rail.chip;
+    chip.title = c.rail.where;
+    el.querySelector('.name').after(chip);
+  }
+  if (c.preparedTextFirm) el.querySelector('.firm-text').textContent = c.preparedTextFirm;
+  else el.querySelector('.firm').remove();
+  const evList = el.querySelector('.evidence-list');
+  for (const e of c.evidence || []) {
+    const li = document.createElement('li');
+    const date = document.createElement('span');
+    date.className = 'ev-date';
+    date.textContent = e.date ? pretty(e.date, state.lang) : 'no date';
+    const amount = document.createElement('span');
+    amount.className = 'ev-amount';
+    amount.textContent = rupees(e.amount);
+    const raw = document.createElement('span');
+    raw.className = 'ev-raw';
+    raw.textContent = e.raw;
+    li.append(date, amount, raw);
+    evList.appendChild(li);
+  }
+  if (!(c.evidence || []).length) el.querySelector('.evidence').remove();
+  if (c.unproven) {
+    el.classList.add('unproven');
+    const chip = document.createElement('span');
+    chip.className = 'chip-check';
+    chip.textContent = T('chip.check');
+    el.querySelector('.amount').after(chip);
+  }
 
   el.querySelector('.tickbox').addEventListener('change', (e) => {
     if (e.target.checked) state.ticked.add(c.key);
     else state.ticked.delete(c.key);
     el.classList.toggle('done', e.target.checked);
     el.style.opacity = e.target.checked ? '0.62' : '1';
+    if (e.target.checked) state.reminded.delete(c.key);
     els.icsLeaks.hidden = !state.leaks.some((x) => !state.ticked.has(x.key) && x.nextDate);
+    renderTimeline();
     updateHead(true);
   });
 
@@ -200,11 +282,32 @@ function card(c) {
   if (API) playBtn.addEventListener('click', () => playAloud(c.preparedText, playBtn));
   else playBtn.remove();
 
-  el.querySelector('.copy').addEventListener('click', async (e) => {
-    await navigator.clipboard.writeText(c.preparedText);
-    const label = e.currentTarget.querySelector('span');
-    label.textContent = 'Copied';
-    setTimeout(() => (label.textContent = 'Copy the message'), 1600);
+  const firmBtn = el.querySelector('.copy-firm');
+  if (firmBtn) {
+    const firmLabel = firmBtn.querySelector('span');
+    firmBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(c.preparedTextFirm);
+        firmLabel.textContent = T('card.copied');
+      } catch {
+        firmLabel.textContent = T('card.copyfail');
+      }
+      setTimeout(() => (firmLabel.textContent = T('card.firm.copy')), 1600);
+    });
+  }
+
+  const copyBtn = el.querySelector('.copy');
+  const copyLabel = copyBtn.querySelector('span');
+  copyBtn.addEventListener('click', async () => {
+    // The element is captured before the await: after it, the event's own
+    // reference is no longer safe to read.
+    try {
+      await navigator.clipboard.writeText(c.preparedText);
+      copyLabel.textContent = T('card.copied');
+    } catch {
+      copyLabel.textContent = T('card.copyfail');
+    }
+    setTimeout(() => (copyLabel.textContent = T('card.copy')), 1600);
   });
 
   return el;
@@ -215,7 +318,7 @@ function moveCard(m) {
   el.className = 'card move';
   el.innerHTML = '<div class="who"><span class="name"></span><span class="amount">move it</span></div><p class="why"></p>';
   el.querySelector('.name').textContent = m.merchant;
-  el.querySelector('.why').textContent = `${m.why}. Ask for the debit date to move from ${pretty(m.from)} to the ${m.toDay}th.`;
+  el.querySelector('.why').textContent = `${m.why}. Ask for the debit date to move from ${pretty(m.from, state.lang)} to the ${m.toDay}th.`;
   return el;
 }
 
@@ -233,12 +336,13 @@ function renderChosen() {
       <p class="why"></p>
       <div class="acts">
         <button class="ghost keep" type="button"></button>
-        <button class="ghost promote" type="button">This one is a leak</button>
+        <button class="ghost promote" type="button"></button>
       </div>`;
     li.querySelector('.name').textContent = c.merchant;
     li.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
     li.querySelector('.why').textContent = [c.why, c.nextLabel].filter(Boolean).join('. ');
-    li.querySelector('.keep').textContent = kept ? 'Kept' : 'Keep it';
+    li.querySelector('.keep').textContent = kept ? T('chosen.kept') : T('chosen.keep');
+    li.querySelector('.promote').textContent = T('chosen.promote');
     li.querySelector('.keep').addEventListener('click', () => {
       if (state.kept.has(c.key)) state.kept.delete(c.key);
       else state.kept.add(c.key);
@@ -262,18 +366,55 @@ function promote(key) {
   state.leaks.push({ ...item, kind: 'cancel' });
   const dated = state.upcoming.find((u) => u.key === key);
   if (dated) dated.kind = 'cancel';
+  state.lastMove = { key, index: i, item };
   renderLeaks();
   renderChosen();
   renderTimeline();
   updateHead(true);
   showTab('leaks');
+  showUndo(T('undo.moved', { merchant: item.merchant }));
+}
+
+// One step back. Moving a bill into the leaks is the reader's call, so it has
+// to be undoable without reloading the page.
+function showUndo(message) {
+  els.undoText.textContent = message;
+  els.undoBar.hidden = false;
+}
+
+function hideUndo() {
+  els.undoBar.hidden = true;
+  state.lastMove = null;
+}
+
+function undoMove() {
+  const last = state.lastMove;
+  if (!last) return;
+  const i = state.leaks.findIndex((c) => c.key === last.key);
+  if (i >= 0) state.leaks.splice(i, 1);
+  state.ticked.delete(last.key);
+  state.chosen.splice(Math.min(last.index, state.chosen.length), 0, last.item);
+  const dated = state.upcoming.find((u) => u.key === last.key);
+  if (dated) dated.kind = 'chosen';
+  hideUndo();
+  renderLeaks();
+  renderChosen();
+  renderTimeline();
+  updateHead(true);
+  showTab('chosen');
 }
 
 /* ---------- next 30 days ---------- */
 
+function tomorrow() {
+  const t = new Date(Date.parse(localToday() + 'T00:00:00Z') + 86400000);
+  return t.toISOString().slice(0, 10);
+}
+
 function renderTimeline() {
   els.timeline.innerHTML = '';
-  for (const u of state.upcoming) {
+  const rows = visibleUpcoming();
+  for (const u of rows) {
     const li = document.createElement('li');
     li.className = 'day-row';
     li.dataset.key = u.key;
@@ -282,12 +423,21 @@ function renderTimeline() {
       <span class="name"></span>
       <span class="amount"></span>
       <span class="tag"></span>
-      <label class="remind"><input type="checkbox"${state.reminded.has(u.key) ? ' checked' : ''} /><span>Remind me</span></label>`;
-    li.querySelector('.day').textContent = pretty(u.date);
+      <label class="remind"><input type="checkbox"${state.reminded.has(u.key) ? ' checked' : ''} /><span>${T('row.remind')}</span></label>`;
+    li.querySelector('.day').textContent = pretty(u.date, state.lang);
+    if (u.date === tomorrow()) {
+      li.classList.add('due-soon');
+      const soon = document.createElement('span');
+      soon.className = 'due-chip';
+      soon.textContent = T('chip.due');
+      li.querySelector('.day').after(soon);
+    }
     li.querySelector('.name').textContent = u.merchant;
-    li.querySelector('.amount').textContent = `${rupees(u.rupeesPerMonth)}/mo`;
+    // The dated row is about one debit, so it shows that debit, not the
+    // monthly equivalent of a weekly charge.
+    li.querySelector('.amount').textContent = u.amount != null ? `${rupees(u.amount)} debit` : `${rupees(u.rupeesPerMonth)}/mo`;
     const tag = li.querySelector('.tag');
-    tag.textContent = u.kind === 'cancel' ? 'leak' : 'chosen';
+    tag.textContent = u.kind === 'cancel' ? T('tag.leak') : T('tag.chosen');
     tag.classList.add(u.kind === 'cancel' ? 'tag-leak' : 'tag-chosen');
     li.querySelector('input').addEventListener('change', (e) => {
       if (e.target.checked) state.reminded.add(u.key);
@@ -296,8 +446,8 @@ function renderTimeline() {
     });
     els.timeline.appendChild(li);
   }
-  els.daysEmpty.hidden = state.upcoming.length > 0;
-  els.icsDays.hidden = !state.upcoming.some((x) => state.reminded.has(x.key));
+  els.daysEmpty.hidden = rows.length > 0;
+  els.icsDays.hidden = !rows.some((x) => state.reminded.has(x.key));
   updateCounts();
 }
 
@@ -321,7 +471,7 @@ els.icsLeaks.addEventListener('click', () => {
 });
 
 els.icsDays.addEventListener('click', () => {
-  const items = state.upcoming
+  const items = visibleUpcoming()
     .filter((u) => state.reminded.has(u.key))
     .map((u) => ({ merchant: u.merchant, date: u.date, isEstimate: u.isEstimate }));
   downloadIcs(remindersIcs(items));
@@ -329,31 +479,106 @@ els.icsDays.addEventListener('click', () => {
 
 /* ---------- input ---------- */
 
+// The sample is written with fixed dates so the demo reads the same every time.
+// Shifting them by whole days keeps that shape while stopping the sample from
+// looking like last quarter's news: the announced charge lands a few days out.
+const DAY = 86400000;
+function relativeSample(lines) {
+  const toMs = (d) => {
+    const [dd, mm, yy] = d.split('-').map(Number);
+    return Date.UTC(2000 + yy, mm - 1, dd);
+  };
+  const fmt = (ms) => {
+    const t = new Date(ms);
+    return [String(t.getUTCDate()).padStart(2, '0'), String(t.getUTCMonth() + 1).padStart(2, '0'), String(t.getUTCFullYear() % 100).padStart(2, '0')].join('-');
+  };
+  const dates = [];
+  for (const line of lines) for (const d of line.match(/\b\d{2}-\d{2}-\d{2}\b/g) || []) dates.push(d);
+  if (!dates.length) return lines;
+  const newest = Math.max(...dates.map(toMs));
+  const today = Date.parse(localToday() + 'T00:00:00Z');
+  const shift = today + 5 * DAY - newest;
+  return lines.map((line) => line.replace(/\b\d{2}-\d{2}-\d{2}\b/g, (d) => fmt(toMs(d) + shift)));
+}
+
 async function loadSample() {
   const res = await fetch('/fixtures/statements.json');
   const fixtures = await res.json();
   const pick = fixtures.find((f) => f.id === 'demo-household') || fixtures[0];
-  els.sms.value = pick.sms.join('\n');
+  els.sms.value = relativeSample(pick.sms).join('\n');
   els.note.hidden = true;
 }
 
+els.undoBtn.addEventListener('click', undoMove);
+
+// Switch language: static labels first, then the report is rebuilt from the same
+// messages so every card speaks the new language. Numbers never change.
+function applyLang(lang, rerun = true) {
+  state.lang = isLang(lang) ? lang : 'en';
+  document.documentElement.lang = state.lang;
+  try {
+    localStorage.setItem(LANG_KEY, state.lang);
+  } catch {
+    /* private mode: the choice lasts this visit */
+  }
+  if (els.lang) els.lang.value = state.lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = T(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = T(el.dataset.i18nPlaceholder);
+  setRead(recorder.isRecording() ? 'Stop' : T('btn.speak'));
+  if (rerun && !els.result.hidden) {
+    const ticked = new Set(state.ticked);
+    const kept = new Set(state.kept);
+    const reminded = new Set(state.reminded);
+    els.go.click();
+    state.ticked = ticked;
+    state.kept = kept;
+    state.reminded = reminded;
+    renderLeaks();
+    renderChosen();
+    renderTimeline();
+    updateHead(false);
+  }
+}
+
+els.lang.addEventListener('change', (e) => applyLang(e.target.value));
+
+// A share line with the number and the count, and nothing else: no merchant,
+// no bank, no date.
+els.share.addEventListener('click', async () => {
+  const total = state.leaks.reduce((sum, c) => sum + (state.ticked.has(c.key) ? 0 : c.rupeesPerMonth), 0);
+  const count = state.leaks.filter((c) => !state.ticked.has(c.key)).length;
+  const line = T(count === 1 ? 'share.lineOne' : 'share.line', { amount: rupees(total), count });
+  const label = els.share.querySelector('span');
+  try {
+    await navigator.clipboard.writeText(line);
+    label.textContent = T('card.copied');
+  } catch {
+    label.textContent = T('card.copyfail');
+  }
+  setTimeout(() => (label.textContent = T('share.button')), 1600);
+});
+
 els.sample.addEventListener('click', () => {
-  loadSample().catch(() => {
-    els.note.hidden = false;
-    els.note.textContent = 'Could not load the sample. Paste your messages instead.';
-  });
+  // One click, one report: filling the box and stopping would leave a visitor
+  // staring at the sample with no number.
+  loadSample()
+    .then(() => els.go.click())
+    .catch(() => {
+      els.note.hidden = false;
+      els.note.textContent = T('note.sampleFail');
+    });
 });
 
 const recorder = createRecorder({
   onText: (text) => {
     els.sms.value = (els.sms.value ? els.sms.value + '\n' : '') + text;
-    setRead('Read aloud');
+    setRead(T('btn.speak'));
   },
   onState: (state_, message) => {
     els.note.hidden = false;
-    if (state_ === 'recording') els.note.textContent = 'Listening. Tap again to stop.';
-    else if (state_ === 'reading') els.note.textContent = 'Writing down what you said.';
-    else if (state_ === 'done') els.note.textContent = 'Added. Check the lines, then find the leaks.';
+    if (state_ === 'recording') els.note.textContent = T('note.recording');
+    else if (state_ === 'reading') els.note.textContent = T('note.reading');
+    else if (state_ === 'done') els.note.textContent = T('note.done');
     else if (state_ === 'error') els.note.textContent = message;
   },
 });
@@ -361,7 +586,12 @@ const recorder = createRecorder({
 els.read.addEventListener('click', async () => {
   if (recorder.isRecording()) {
     recorder.stop();
-    setRead('Read aloud');
+    setRead(T('btn.speak'));
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    els.note.hidden = false;
+    els.note.textContent = T('note.noRecorder');
     return;
   }
   try {
@@ -369,7 +599,13 @@ els.read.addEventListener('click', async () => {
     setRead('Stop');
   } catch (err) {
     els.note.hidden = false;
-    els.note.textContent = 'No microphone, or speech input is off in this build. Paste your messages instead.';
+    const name = err && err.name;
+    els.note.textContent =
+      name === 'NotAllowedError'
+        ? T('note.noPermission')
+        : name === 'NotFoundError'
+          ? T('note.noMic')
+          : T('note.micFail');
   }
 });
 
@@ -377,14 +613,14 @@ els.go.addEventListener('click', () => {
   const text = els.sms.value.trim();
   if (!text) {
     els.note.hidden = false;
-    els.note.textContent = 'Paste at least one message.';
+    els.note.textContent = T('note.empty');
     return;
   }
   els.note.hidden = true;
   const charges = parseStatements(text);
   const candidates = detectCandidates(charges);
   const { flagged, dropped } = decide(candidates, new Map()); // no model signal: the rules decide
-  const plan = buildPlan({ flagged, dropped, charges, dateClash: findDateClash(charges), explanations: explanationsFor(flagged) });
+  const plan = buildPlan({ flagged, dropped, charges, dateClash: findDateClash(charges), explanations: explanationsFor(flagged), lang: state.lang });
 
   state.leaks = plan.cancels;
   state.chosen = plan.committed;
@@ -433,7 +669,7 @@ async function playAloud(text, btn) {
     const res = await fetch('/api/read', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, lang: speechLangOf(state.lang) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Could not read that out just now.');
@@ -493,3 +729,6 @@ if ('IntersectionObserver' in window && !REDUCE) {
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
   setTimeout(() => document.querySelectorAll('.reveal:not(.in)').forEach((el) => el.classList.add('in')), 2500);
 }
+
+// The page opens in the reader's saved language, English by default.
+applyLang(state.lang, false);

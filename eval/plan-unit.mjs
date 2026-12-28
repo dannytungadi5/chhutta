@@ -61,5 +61,86 @@ const demo = planFor(fixtures.find((f) => f.id === 'demo-household').sms.join('\
 check('landing sample still reads 2,267', demo.monthlyTotal === 2267, String(demo.monthlyTotal));
 check('landing sample still reads 3 leaks', demo.cancels.length === 3, String(demo.cancels.length));
 
+
+// The money on a card is the price that applies now, not the middle of the
+// history: a fee that crept up to 269 is 269, and a 2-rupee trial that became
+// 299 is 299, not the average of the two.
+const creep = planFor(fixtures.find((f) => f.id === 'fee-creep').sms.join('\n'));
+check('fee creep: the card shows the latest price', creep.cancels[0] && creep.cancels[0].rupeesPerMonth === 269, String(creep.cancels[0] && creep.cancels[0].rupeesPerMonth));
+check('fee creep: the card says the price went up', !!(creep.cancels[0] && /went up from/.test(creep.cancels[0].priceNote || '')), creep.cancels[0] && creep.cancels[0].priceNote);
+
+const trial = planFor(fixtures.find((f) => f.id === 'trial-to-paid').sms.join('\n'));
+check('trial: the card shows the full price, not the average', trial.cancels[0] && trial.cancels[0].rupeesPerMonth === 299, String(trial.cancels[0] && trial.cancels[0].rupeesPerMonth));
+check('trial: the card says the price rose from the trial price', !!(trial.cancels[0] && /2/.test(trial.cancels[0].priceNote || '')), trial.cancels[0] && trial.cancels[0].priceNote);
+
+// One charge does not prove a monthly bill. The card says so rather than
+// claiming a rhythm the messages never showed.
+const one = planFor(fixtures.find((f) => f.id === 'upcoming-mandate').sms.join('\n'));
+check('one announced charge: the card is marked as unproven', !!(one.cancels[0] && one.cancels[0].unproven), String(one.cancels[0] && one.cancels[0].unproven));
+check('one announced charge: the card says so in words', !!(one.cancels[0] && /One charge so far/.test(one.cancels[0].unprovenNote || '')), one.cancels[0] && one.cancels[0].unprovenNote);
+check('proven monthly pattern: not marked unproven', !(demo.cancels.find((c) => c.merchant.toLowerCase() === 'netflix') || {}).unproven);
+
+
+// A bill that jumped from 199 to 649 is the same bill, priced at 649 now.
+const jump = planFor(fixtures.find((f) => f.id === 'price-jump').sms.join('\n'));
+check('price jump: still one bill', jump.cancels.length === 1, `${jump.cancels.length}`);
+check('price jump: priced at the latest amount', jump.cancels[0] && jump.cancels[0].rupeesPerMonth === 649, String(jump.cancels[0] && jump.cancels[0].rupeesPerMonth));
+check('price jump: the card says the price went up', !!(jump.cancels[0] && /went up from/.test(jump.cancels[0].priceNote || '')), jump.cancels[0] && jump.cancels[0].priceNote);
+check('price jump: a proven monthly bill is not flagged unproven', !(jump.cancels[0] || {}).unproven);
+
+// The same messages pasted twice are still one set of charges.
+const dup = planFor(fixtures.find((f) => f.id === 'double-paste').sms.join('\n'));
+check('double paste: one card', dup.cancels.length === 1, `${dup.cancels.length}`);
+check('double paste: three charges, not six', /charged 3 times/.test(dup.cancels[0] && dup.cancels[0].why || ''), dup.cancels[0] && dup.cancels[0].why);
+check('double paste: total is one bill', dup.monthlyTotal === 649, String(dup.monthlyTotal));
+
+// Card alert wording: "spent on your HDFC Bank Card at SPOTIFY".
+const cardAlert = planFor(fixtures.find((f) => f.id === 'card-alert').sms.join('\n'));
+check('card alert: the merchant is read from spent on', /^spotify$/i.test((cardAlert.cancels[0] || {}).merchant || ''), (cardAlert.cancels[0] || {}).merchant);
+
+// The dated row is one debit, so it carries that debit, not the month.
+const weekly = planFor([
+  'Rs.350.00 debited from A/c XX4412 on 01-12-26 to ZEPTO via UPI. Ref 881001.',
+  'Rs.350.00 debited from A/c XX4412 on 08-12-26 to ZEPTO via UPI. Ref 881002.',
+  'Rs.350.00 debited from A/c XX4412 on 15-12-26 to ZEPTO via UPI. Ref 881003.',
+  'Rs.350.00 debited from A/c XX4412 on 22-12-26 to ZEPTO via UPI. Ref 881004.',
+].join('\n'));
+check('weekly: the card shows the month', weekly.cancels[0] && weekly.cancels[0].rupeesPerMonth === 1516, String(weekly.cancels[0] && weekly.cancels[0].rupeesPerMonth));
+check('weekly: the dated row shows the debit', weekly.upcoming[0] && weekly.upcoming[0].amount === 350, JSON.stringify(weekly.upcoming[0] && weekly.upcoming[0].amount));
+
+
+// Each payment rail says where the switch is, in words the reader can follow.
+const railCases = [
+  ['rail-play', 'play', 'Play Store'],
+  ['rail-apple', 'apple', 'iPhone'],
+  ['rail-si', 'si', 'bank'],
+  ['upcoming-mandate', 'upi-autopay', 'GPay'],
+];
+for (const [id, wantId, wantWord] of railCases) {
+  const plan = planFor(fixtures.find((f) => f.id === id).sms.join('\n'));
+  const card = plan.cancels[0] || {};
+  check(`rail: ${id} says where to switch it off`, (card.rail || {}).id === wantId && new RegExp(wantWord, 'i').test((card.rail || {}).chip || ''), JSON.stringify(card.rail));
+}
+const merchantRail = planFor(fixtures.find((f) => f.id === 'three-subs').sms.join('\n'));
+check('rail: a plain merchant bill falls back to the merchant', merchantRail.cancels.every((c) => c.rail && c.rail.id === 'merchant'), JSON.stringify(merchantRail.cancels.map((c) => c.rail.id)));
+
+// The evidence behind a card is the bank lines themselves.
+const withEvidence = planFor(fixtures.find((f) => f.id === 'three-subs').sms.join('\n'));
+const ev = withEvidence.cancels[0] && withEvidence.cancels[0].evidence;
+check('evidence: every card carries its bank lines', Array.isArray(ev) && ev.length >= 1 && !!ev[0].raw && typeof ev[0].amount === 'number', JSON.stringify(ev && ev[0]));
+
+// A second message for when the first is ignored.
+const firm = (withEvidence.cancels[0] || {}).preparedTextFirm || '';
+check('second message: it follows up on the first', /Following up on my request/.test(firm), firm.slice(0, 50));
+check('second message: it names what happens next', /block the mandate/.test(firm));
+check('second message: the first message is still the default', !/Following up/.test(withEvidence.cancels[0].preparedText));
+
+// The calendar file carries a day-before alarm on every event.
+const cal2 = remindersIcs(withEvidence.cancels.map((c) => ({ merchant: c.merchant, date: c.nextDate, isEstimate: c.nextIsEstimate })), TODAY) || '';
+const calEvents = cal2.split('BEGIN:VEVENT').length - 1;
+const alarms = cal2.split('BEGIN:VALARM').length - 1;
+check('calendar: one day-before alarm per event', calEvents > 0 && alarms === calEvents, `${alarms} alarms for ${calEvents} events`);
+check('calendar: the alarm fires a day early', /TRIGGER:-P1D/.test(cal2));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

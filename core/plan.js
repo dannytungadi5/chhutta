@@ -1,14 +1,16 @@
 // plan.js — turn findings into one decision the person can act on today.
 // No date that has already passed is ever shown as a "next charge".
 import { monthlyEquivalent } from './detect.js';
+import { railOf } from './rail.js';
+import { t, monthName } from './i18n.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86400000;
 
-export function pretty(iso) {
+export function pretty(iso, lang = 'en') {
   if (!iso) return '';
   const [y, mo, d] = iso.split('-').map(Number);
-  return `${d} ${MONTHS[mo - 1]} ${y}`;
+  return `${d} ${monthName(lang, mo - 1)} ${y}`;
 }
 
 export function rupees(n) {
@@ -39,10 +41,10 @@ function addMonths(iso, n) {
 }
 
 /** "early Jan 2027" — a rough slot, never a precise day. */
-function rough(iso) {
+function rough(iso, lang = 'en') {
   const [y, m, d] = iso.split('-').map(Number);
   const part = d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late';
-  return `${part} ${MONTHS[m - 1]} ${y}`;
+  return t(lang, `rough.${part}`, { month: monthName(lang, m - 1), year: y });
 }
 
 function stepForward(iso, cadence) {
@@ -57,7 +59,7 @@ function stepForward(iso, cadence) {
  * - only a pattern: the last charge plus an estimate, marked as one.
  * - nothing: no date at all.
  */
-export function nextChargeFor(cand, today) {
+export function nextChargeFor(cand, today, lang = 'en') {
   const dated = cand.charges.filter((c) => c && c.date);
   const announced = dated
     .filter((c) => c.upcoming && c.date > today)
@@ -68,10 +70,11 @@ export function nextChargeFor(cand, today) {
   if (announced) {
     return {
       nextDate: announced.date,
+      nextAmount: announced.amount,
       isEstimate: false,
       lastDate: last ? last.date : null,
-      when: `Next charge ${pretty(announced.date)}.`,
-      label: `scheduled ${pretty(announced.date)}`,
+      when: t(lang, 'when.announced', { date: pretty(announced.date, lang) }),
+      label: `scheduled ${pretty(announced.date, lang)}`,
       textAnchor: { date: announced.date, upcoming: true },
     };
   }
@@ -83,60 +86,78 @@ export function nextChargeFor(cand, today) {
     }
     return {
       nextDate: expected,
+      nextAmount: last.amount,
       isEstimate: true,
       lastDate: last.date,
-      when: `Last charge ${pretty(last.date)}. Next expected ${rough(expected)}, estimated from the pattern.`,
-      label: `expected ${rough(expected)}`,
+      when: t(lang, 'when.estimate', { date: pretty(last.date, lang), rough: rough(expected, lang) }),
+      label: `expected ${rough(expected, lang)}`,
       textAnchor: { date: last.date, upcoming: false },
     };
   }
 
   return {
     nextDate: null,
+    nextAmount: last ? last.amount : null,
     isEstimate: false,
     lastDate: last ? last.date : null,
-    when: last ? `Last charge ${pretty(last.date)}.` : '',
+    when: last ? t(lang, 'when.last', { date: pretty(last.date, lang) }) : '',
     label: '',
     textAnchor: last ? { date: last.date, upcoming: false } : null,
   };
 }
 
-export function buildPlan({ flagged, dropped, charges, dateClash, explanations, today = localToday() }) {
+export function buildPlan({ flagged, dropped, charges, dateClash, explanations, today = localToday(), lang = 'en' }) {
   // Every finding gets a card. The number above them is the sum of those cards,
   // so the total on screen always equals the cards below it.
   const cancels = flagged.map((c) => {
-    const next = nextChargeFor(c, today);
+    const next = nextChargeFor(c, today, lang);
     return {
       kind: 'cancel',
       key: c.key,
       merchant: cleanName(c.merchant),
       rupeesPerMonth: Math.round(monthlyEquivalent(c)),
       nextDate: next.nextDate,
+      nextAmount: next.nextAmount,
       nextIsEstimate: next.isEstimate,
       nextLabel: next.label,
       lastDate: next.lastDate,
       when: next.when,
-      why: c.reasons[0] || 'keeps charging you',
+      why: whyText(c, lang),
+      // What the messages actually prove, said on the card.
+      unproven: !!c.unproven,
+      unprovenNote: c.unproven
+        ? c.count === 1
+          ? t(lang, 'note.unprovenOne')
+          : t(lang, 'note.unprovenMany', { count: c.count })
+        : null,
+      priceNote: c.priceRose ? t(lang, 'note.priceRose', { first: rupees(c.first), latest: rupees(c.latest) }) : null,
+      // Where the money actually runs, and the messages that prove the charge.
+      rail: railText(c.charges, lang),
+      evidence: evidenceOf(c.charges),
+      preparedTextFirm: firmCancellationText(cleanName(c.merchant), today, lang),
       line: explanations && explanations.get ? explanations.get(c.key) || null : null,
-      preparedText: cancellationText(cleanName(c.merchant), next.textAnchor),
+      preparedText: cancellationText(cleanName(c.merchant), next.textAnchor, lang),
     };
   });
 
   // A bill you chose carries the same facts as a leak, so the reader can move
   // one over without the product inventing a second answer.
   const committed = dropped.filter((d) => d.committed).map((d) => {
-    const next = nextChargeFor(d, today);
+    const next = nextChargeFor(d, today, lang);
     return {
       kind: 'chosen',
       key: d.key,
       merchant: cleanName(d.merchant),
       rupeesPerMonth: Math.round(monthlyEquivalent(d)),
       nextDate: next.nextDate,
+      nextAmount: next.nextAmount,
       nextIsEstimate: next.isEstimate,
       nextLabel: next.label,
       when: next.when,
-      why: d.reasons[0] || 'repeats, but you chose it',
-      preparedText: cancellationText(cleanName(d.merchant), next.textAnchor),
+      why: lang === 'en' ? d.reasons[0] || 'repeats, but you chose it' : whyText(d, lang),
+      rail: railText(d.charges, lang),
+      evidence: evidenceOf(d.charges),
+      preparedText: cancellationText(cleanName(d.merchant), next.textAnchor, lang),
     };
   });
 
@@ -163,6 +184,7 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
       key: x.key,
       merchant: x.merchant,
       date: x.nextDate,
+      amount: x.nextAmount,
       isEstimate: x.nextIsEstimate,
       label: x.nextLabel,
       rupeesPerMonth: x.rupeesPerMonth,
@@ -184,6 +206,40 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
   };
 }
 
+/** The bank lines behind a card, so the reader can check the product's work. */
+function evidenceOf(charges = []) {
+  return charges.map((c) => ({ date: c.date || '', amount: c.amount, raw: c.raw || '' }));
+}
+
+/**
+ * The second message: the first one is polite and asks; this one says what
+ * happens next if the first is ignored. Still polite, no threats beyond the
+ * steps the reader can really take.
+ */
+function firmCancellationText(merchant, today, lang = 'en') {
+  return t(lang, 'cancel.firm', { merchant, date: pretty(today, lang) });
+}
+
+/** The reason on a card, in the reader's language, built from the facts. */
+function whyText(c, lang) {
+  if (lang === 'en') return c.reasons[0] || t('en', 'why.default');
+  if (c.cadence === 'monthly') return t(lang, 'why.monthly', { count: c.count, amount: rupees(c.latest) });
+  if (c.cadence === 'weekly') return t(lang, 'why.weekly', { count: c.count, amount: rupees(c.latest) });
+  if (c.cadence === 'yearly') return t(lang, 'why.yearly', { amount: rupees(c.latest) });
+  if (c.count >= 2 && c.first <= 5 && c.latest >= 99) return t(lang, 'why.trial', { first: rupees(c.first), latest: rupees(c.latest) });
+  if (c.priceRose) return t(lang, 'why.rose', { first: rupees(c.first), latest: rupees(c.latest) });
+  if ((c.charges || []).some((x) => x.upcoming)) return t(lang, 'why.announced');
+  if ((c.charges || []).some((x) => x.instrument === 'MANDATE')) return t(lang, 'why.mandate');
+  return t(lang, 'why.default');
+}
+
+/** The rail chip in the reader's language. */
+function railText(charges, lang) {
+  const rail = railOf(charges);
+  if (lang === 'en') return rail;
+  return { id: rail.id, chip: t(lang, `rail.${rail.id}.chip`), where: t(lang, `rail.${rail.id}.where`) };
+}
+
 function cleanName(name) {
   return String(name || '')
     .replace(/\s+/g, ' ')
@@ -191,12 +247,10 @@ function cleanName(name) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function cancellationText(merchant, anchor) {
-  if (!anchor || !anchor.date) {
-    return `Cancel my ${merchant} subscription. Stop all future debits on my card and UPI mandate, and confirm the cancellation in writing.`;
-  }
-  const label = anchor.upcoming ? 'scheduled charge' : 'last charge';
-  return `Cancel my ${merchant} subscription (${label} ${pretty(anchor.date)}). Stop all future debits on my card and UPI mandate, and confirm the cancellation in writing. Please also tell me the final billing date.`;
+function cancellationText(merchant, anchor, lang = 'en') {
+  if (!anchor || !anchor.date) return t(lang, 'cancel.text', { merchant });
+  const label = t(lang, anchor.upcoming ? 'cancel.labelUpcoming' : 'cancel.labelLast');
+  return t(lang, 'cancel.textDated', { merchant, label, date: pretty(anchor.date, lang) });
 }
 
 /**
@@ -223,6 +277,12 @@ export function remindersIcs(items, today = localToday()) {
       `DTSTART;VALUE=DATE:${d}`,
       `SUMMARY:${what}`,
       'DESCRIPTION:Prepared message is in your Chhutta report.',
+      // A day-before alarm, so the reminder arrives before the debit does.
+      'BEGIN:VALARM',
+      'TRIGGER:-P1D',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${what}`,
+      'END:VALARM',
       'END:VEVENT',
     ].join('\r\n'));
     i++;

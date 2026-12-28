@@ -223,6 +223,156 @@ try {
   check('reduced motion: no stagger delays', delays.every((d) => d === ''), JSON.stringify(delays));
   await calm.close();
 
+  /* ---------- one click on the sample is a whole report ---------- */
+  const one = await browser.newPage();
+  await one.setViewport({ width: 1400, height: 900 });
+  await one.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+  await one.click('#sample');
+  await one.waitForFunction(() => !document.getElementById('result').hidden && document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
+  await settle(1200);
+  check('sample: one click runs the report', money(await one.$eval('#total', (el) => el.textContent)) === 2267, await one.$eval('#total', (el) => el.textContent));
+  await one.click('#tab-days');
+  await settle(300);
+  const dayRows = await one.$$eval('#timeline .day-row', (els) => els.map((e) => ({ name: e.querySelector('.name').textContent.trim(), amount: e.querySelector('.amount').textContent.trim() })));
+  const cult = dayRows.find((r) => /CULT FIT/i.test(r.name));
+  check('next 30 days: the row shows the debit, not the month', !!cult && /1,499/.test(cult.amount) && /debit/.test(cult.amount), JSON.stringify(cult));
+  await one.close();
+
+  /* ---------- a finished leak leaves the dated list; a move can be undone ---------- */
+  const st = await browser.newPage();
+  await st.setViewport({ width: 1400, height: 900 });
+  await st.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });
+  await st.waitForFunction(() => document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
+  await settle();
+
+  const daysBefore = Number(await st.$eval('#countDays', (e) => e.textContent));
+  const firstName = await st.$eval('#cancels .card .name', (e) => e.textContent.trim());
+  await st.click('#cancels .card .tickbox');
+  await settle(400);
+  const daysAfter = Number(await st.$eval('#countDays', (e) => e.textContent));
+  const inDays = await st.$$eval('#timeline .name', (els) => els.map((e) => e.textContent.trim()));
+  check('tick: the dated list drops a finished leak', daysAfter === daysBefore - 1 && !inDays.includes(firstName), `${daysBefore}->${daysAfter}, ${firstName}`);
+
+  await st.click('#tab-chosen');
+  await settle(300);
+  const chosenBefore = await st.$$eval('.chosen-row', (els) => els.length);
+  await st.click('.chosen-row .promote');
+  await settle(400);
+  const leaksAfter = await st.$$eval('#cancels .card', (els) => els.length);
+  const undoVisible = await st.$eval('#undoBar', (el) => !el.hidden);
+  await st.click('#undoBtn');
+  await settle(400);
+  const chosenBack = await st.$$eval('.chosen-row', (els) => els.length);
+  const leaksBack = await st.$$eval('#cancels .card', (els) => els.length);
+  check('move a bill: undo is offered', undoVisible && leaksAfter === 4, `${leaksAfter}`);
+  check('move a bill: undo puts it back', chosenBack === chosenBefore && leaksBack === 3, `${chosenBack}/${chosenBefore}, ${leaksBack}`);
+
+  await st.click('#tab-leaks');
+  await settle(200);
+  await st.click('#cancels .card .copy');
+  await settle(300);
+  const copyText = await st.$eval('#cancels .card .copy span', (el) => el.textContent);
+  check('copy: the label changes after the write', copyText === 'Copied' || copyText === 'Press Ctrl+C', copyText);
+
+  /* ---------- the yearly figure, the rail chip, the evidence, the second message ---------- */
+  const yearLine = await st.$eval('#year', (el) => el.textContent.trim());
+  const nowTotal = money(await st.$eval('#total', (el) => el.textContent));
+  check('head: a yearly figure under the month', nowTotal > 0 && money(yearLine) === nowTotal * 12, `${yearLine} vs ${nowTotal * 12}`);
+  const rail = await st.evaluate(() => {
+    const card = [...document.querySelectorAll('#cancels .card')].find((c) => /CULT FIT/i.test(c.textContent));
+    return card ? (card.querySelector('.rail') || {}).textContent || '' : '';
+  });
+  check('card: the rail says where to switch it off', /GPay or PhonePe/.test(rail), rail);
+  const evidence = await st.evaluate(() => {
+    const card = [...document.querySelectorAll('#cancels .card')].find((c) => /CULT FIT/i.test(c.textContent));
+    if (!card) return null;
+    card.querySelector('.evidence').open = true;
+    const rows = [...card.querySelectorAll('.evidence-list li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
+    return rows;
+  });
+  check('card: the bank line behind it is shown', Array.isArray(evidence) && evidence.length > 0 && /1,499/.test(evidence[0]), JSON.stringify(evidence && evidence[0]));
+  const firm = await st.evaluate(() => {
+    const card = [...document.querySelectorAll('#cancels .card')].find((c) => /CULT FIT/i.test(c.textContent));
+    return card ? card.querySelector('.firm-text').textContent : '';
+  });
+  check('card: a second message is ready', /Following up/.test(firm), firm.slice(0, 60));
+  await st.click('#share');
+  await settle(300);
+  const shareLabel = await st.$eval('#share span', (el) => el.textContent);
+  check('head: the one-line summary copies', shareLabel === 'Copied' || shareLabel === 'Press Ctrl+C', shareLabel);
+
+  /* ---------- a debit that lands tomorrow is marked ---------- */
+  const tm = new Date(Date.now() + 86400000);
+  const dd = String(tm.getDate()).padStart(2, '0');
+  const mm = String(tm.getMonth() + 1).padStart(2, '0');
+  const yy = String(tm.getFullYear() % 100).padStart(2, '0');
+  const tomorrowLine = `Rs.1,499.00 will be debited from A/c XX4412 on ${dd}-${mm}-${yy} towards CULT FIT AUTOPAY as per your mandate. To cancel, use the app.`;
+  await st.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+  await st.evaluate((line) => {
+    document.getElementById('sms').value = line;
+    document.getElementById('go').click();
+  }, tomorrowLine);
+  await st.waitForFunction(() => document.querySelectorAll('#timeline .day-row').length > 0, { timeout: 8000 });
+  await settle(400);
+  await st.click('#tab-days');
+  await settle(300);
+  const due = await st.$$eval('#timeline .due-chip', (els) => els.map((e) => e.textContent.trim()));
+  check('next 30 days: a debit due tomorrow is marked', due.includes('due tomorrow'), JSON.stringify(due));
+
+  /* ---------- 390 px ---------- */
+  await st.setViewport({ width: 390, height: 844 });
+  await st.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });
+  await st.waitForFunction(() => document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
+  await settle(600);
+  const fits = await st.evaluate(() => {
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const clipped = tabs.filter((t) => t.getBoundingClientRect().right > window.innerWidth + 1).map((t) => t.textContent.trim());
+    const hiddenBadges = tabs.map((t) => t.querySelector('.count')).filter(Boolean).filter((b) => b.getBoundingClientRect().width === 0).length;
+    return { count: tabs.length, clipped, hiddenBadges, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  });
+  check('390 px: all three tabs fit', fits.count === 3 && fits.clipped.length === 0, JSON.stringify(fits.clipped));
+  check('390 px: every count badge is visible', fits.hiddenBadges === 0, `${fits.hiddenBadges}`);
+  check('390 px: the page does not scroll sideways', !fits.sideways);
+  await st.close();
+
+  /* ---------- Hindi ---------- */
+  const hi = await browser.newPage();
+  let hiBody = '';
+  hi.on('request', (req) => {
+    if (req.url().endsWith('/api/read')) hiBody = req.postData() || '';
+  });
+  await hi.setViewport({ width: 1200, height: 900 });
+  await hi.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });
+  await hi.waitForFunction(() => document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
+  await settle(900);
+  const enTotal = money(await hi.$eval('#total', (el) => el.textContent));
+  const enDate = await hi.$eval('#cancels .card .amount', (el) => el.textContent);
+  await hi.select('#lang', 'hi');
+  await settle(1200);
+  const hiTotal = money(await hi.$eval('#total', (el) => el.textContent));
+  const hiDate = await hi.$eval('#cancels .card .amount', (el) => el.textContent);
+  const hiTab = await hi.$eval('#tab-leaks', (el) => el.textContent.trim());
+  const hiCopy = await hi.$eval('#cancels .card .copy span', (el) => el.textContent.trim());
+  const hiMessage = await hi.$eval('#cancels .card pre', (el) => el.textContent);
+  const hiCardCount = await hi.$$eval('#cancels .card', (els) => els.length);
+  check('hindi: the number does not change', hiTotal === enTotal && hiTotal === 2267, `${enTotal} -> ${hiTotal}`);
+  check('hindi: the card amount does not change', hiDate === enDate, `${enDate} -> ${hiDate}`);
+  check('hindi: the same three cards', hiCardCount === 3, `${hiCardCount}`);
+  check('hindi: the interface is in Devanagari', /[\u0900-\u097F]/.test(hiTab) && /[\u0900-\u097F]/.test(hiCopy), `${hiTab} / ${hiCopy}`);
+  check('hindi: the cancellation message is in Hindi and keeps the merchant', /[\u0900-\u097F]/.test(hiMessage) && /CULT FIT/.test(hiMessage), hiMessage.slice(0, 40));
+  const hiWhy = await hi.$eval('#cancels .card .why', (el) => el.textContent);
+  check('hindi: the reason on the card is in Hindi', /[\u0900-\u097F]/.test(hiWhy) && !/announces its next debit/.test(hiWhy), hiWhy.slice(0, 50));
+  const hiRail = await hi.$eval('#cancels .card .rail', (el) => el.textContent);
+  check('hindi: the rail chip is in Hindi', /[\u0900-\u097F]/.test(hiRail), hiRail);
+  await hi.click('#cancels .card .play');
+  await settle(600);
+  check('hindi: Listen asks for a Hindi voice', /hi-IN/.test(hiBody) && /[\u0900-\u097F]/.test(hiBody), hiBody.slice(0, 90));
+  await hi.reload({ waitUntil: 'domcontentloaded' });
+  await settle(600);
+  const remembered = await hi.$eval('#lang', (el) => el.value);
+  check('hindi: the choice is remembered', remembered === 'hi', remembered);
+  await hi.close();
+
   /* ---------- the landing page ---------- */
   const land = await browser.newPage();
   await land.goto(`${BASE}/landing/index.html`, { waitUntil: 'domcontentloaded' });

@@ -61,9 +61,21 @@ function iso(y, m, d) {
 
 export function parseMerchant(line) {
   const cleaned = line.replace(/[.,;]+$/g, ' ');
-  const m = /\b(?:to|at|towards|for|info)\s+([A-Za-z0-9@._\-&' ]{3,60})/i.exec(cleaned);
+  // "to / at / towards / for" as before, plus the card-alert wording:
+  // "Rs.649 spent on NETFLIX", "spent at ...", "paid to ...".
+  const m = /\b(?:to|at|towards|for|info|spent on|spent at|paid to|paid at|purchase at|charged at|debited for)\s+([A-Za-z0-9@._\-&' ]{3,60})/i.exec(cleaned);
   if (!m) return null;
   let raw = m[1].trim();
+  // "NETFLIX on 09-12-26. Ref 1" ends where the date or the reference begins.
+  raw = raw.replace(/\s+(?:on\s+)?\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}[\s\S]*$/i, '').replace(/\s+(?:ref|refno|reference|avl|bal)\b[\s\S]*$/i, '').trim();
+  // A card alert names the card first: "your HDFC Card at NETFLIX". Only then
+  // is the merchant what comes after the last "at" or "to"; elsewhere that
+  // would grab the tail of a sentence ("... To cancel, use the app").
+  if (/^(?:your|the|a|an)\s/i.test(raw)) {
+    const lastHop = raw.split(/\s+(?:at|to)\s+/i).pop();
+    if (lastHop && lastHop.trim().length >= 3) raw = lastHop.trim();
+  }
+  raw = raw.replace(/^(?:your|the|a|an)\s+/i, '');
   const words = raw.split(/\s+/);
   const kept = [];
   for (const w of words) {
@@ -109,12 +121,18 @@ export function parseStatements(text, opts = {}) {
     .map((l) => l.trim())
     .filter(Boolean);
   const charges = [];
+  // The same message pasted twice is still one charge. Two different messages
+  // about the same debit (a card alert and a bank SMS) collapse the same way.
+  const seen = new Set();
   for (const line of lines) {
     if (!isDebit(line)) continue;
     const amount = parseAmount(line);
     const date = parseDate(line, opts.year || 2026);
     const merchant = parseMerchant(line);
     if (amount == null || !merchant) continue;
+    const signature = `${date || ''}|${amount}|${normalizeMerchant(merchant)}`;
+    if (seen.has(signature)) continue;
+    seen.add(signature);
     charges.push({
       date: date || null,
       amount,

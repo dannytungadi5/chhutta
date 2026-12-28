@@ -190,5 +190,98 @@
       "Rs.1,240.00 debited from A/c XX4412 on 10-11-26 to LIC INSURANCE via UPI. Ref 991032.",
       "Rs.1,240.00 debited from A/c XX4412 on 10-12-26 to LIC INSURANCE via UPI. Ref 991033."
     ]
+  },
+  {
+    "id": "price-jump",
+    "note": "One bill that jumped from 199 to 649. Still the same monthly bill, priced at what it costs now.",
+    "expected": {
+      "leaks": [
+        "hotstar"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.199.00 debited from A/c XX4412 on 05-10-26 to HOTSTAR via UPI. Ref 771201.",
+      "Rs.199.00 debited from A/c XX4412 on 05-11-26 to HOTSTAR via UPI. Ref 771202.",
+      "Rs.649.00 debited from A/c XX4412 on 05-12-26 to HOTSTAR via UPI. Ref 771203."
+    ]
+  },
+  {
+    "id": "double-paste",
+    "note": "The same three months pasted twice. One charge each, not two.",
+    "expected": {
+      "leaks": [
+        "netflix"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.649.00 debited from A/c XX4412 on 09-10-26 to NETFLIX via UPI. Ref 772001.",
+      "Rs.649.00 debited from A/c XX4412 on 09-11-26 to NETFLIX via UPI. Ref 772002.",
+      "Rs.649.00 debited from A/c XX4412 on 09-12-26 to NETFLIX via UPI. Ref 772003.",
+      "Rs.649.00 debited from A/c XX4412 on 09-10-26 to NETFLIX via UPI. Ref 772001.",
+      "Rs.649.00 debited from A/c XX4412 on 09-11-26 to NETFLIX via UPI. Ref 772002.",
+      "Rs.649.00 debited from A/c XX4412 on 09-12-26 to NETFLIX via UPI. Ref 772003."
+    ]
+  },
+  {
+    "id": "card-alert",
+    "note": "Card alert wording: spent on, with the card named before the merchant.",
+    "expected": {
+      "leaks": [
+        "spotify"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.119.00 spent on your HDFC Bank Card at SPOTIFY on 07-10-26.",
+      "Rs.119.00 spent on your HDFC Bank Card at SPOTIFY on 07-11-26.",
+      "Rs.119.00 spent on your HDFC Bank Card at SPOTIFY on 07-12-26."
+    ]
+  },
+  {
+    "id": "rail-play",
+    "note": "Play Store billing: the descriptor starts with GOOGLE*.",
+    "expected": {
+      "leaks": [
+        "google"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.129.00 debited from A/c XX4412 on 05-10-26 to GOOGLE*YOUTUBE via UPI. Ref 661101.",
+      "Rs.129.00 debited from A/c XX4412 on 05-11-26 to GOOGLE*YOUTUBE via UPI. Ref 661102.",
+      "Rs.129.00 debited from A/c XX4412 on 05-12-26 to GOOGLE*YOUTUBE via UPI. Ref 661103."
+    ]
+  },
+  {
+    "id": "rail-apple",
+    "note": "Apple billing: the descriptor is APPLE.COM/BILL.",
+    "expected": {
+      "leaks": [
+        "apple com"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.99.00 debited from A/c XX4412 on 12-10-26 to APPLE.COM/BILL via UPI. Ref 662101.",
+      "Rs.99.00 debited from A/c XX4412 on 12-11-26 to APPLE.COM/BILL via UPI. Ref 662102.",
+      "Rs.99.00 debited from A/c XX4412 on 12-12-26 to APPLE.COM/BILL via UPI. Ref 662103."
+    ]
+  },
+  {
+    "id": "rail-si",
+    "note": "A standing instruction through a payment aggregator: SIHUB / Razorpay.",
+    "expected": {
+      "leaks": [
+        "sihub razorpay"
+      ],
+      "committed": []
+    },
+    "sms": [
+      "Rs.1,299.00 debited from A/c XX4412 on 15-10-26 towards SIHUB RAZORPAY via UPI. Ref 663101.",
+      "Rs.1,299.00 debited from A/c XX4412 on 15-11-26 towards SIHUB RAZORPAY via UPI. Ref 663102.",
+      "Rs.1,299.00 debited from A/c XX4412 on 15-12-26 towards SIHUB RAZORPAY via UPI. Ref 663103."
+    ]
   }
 ]

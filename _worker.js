@@ -12,11 +12,159 @@ const TTS_URL = 'https://api.sarvam.ai/text-to-speech';
 const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 const MAX_CHARS = 400;
 
+// The two speech routes spend real money on every call, so they carry a budget:
+// a per-source rate limit, a daily call count and a daily rupee ceiling, all
+// set from the environment. Nothing here needs a database; the counters live in
+// the colo cache, which is enough to stop a script from draining the account.
+export const LIMIT_DEFAULTS = { perMinute: 6, dailyCalls: 200, dailyRupees: 25 };
+
+export function limitsFrom(env = {}) {
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  return {
+    perMinute: num(env.CHHUTTA_RATE_PER_MINUTE, LIMIT_DEFAULTS.perMinute),
+    dailyCalls: num(env.CHHUTTA_DAILY_CALLS, LIMIT_DEFAULTS.dailyCalls),
+    dailyRupees: num(env.CHHUTTA_DAILY_RUPEES, LIMIT_DEFAULTS.dailyRupees),
+  };
+}
+
+// What one call is expected to cost, in rupees, from Sarvam's list prices:
+// speech to text is about half a rupee a minute, text to speech about three
+// rupees per 1,500 characters.
+export function priceOf(kind, { chars = 0, seconds = 60 } = {}) {
+  if (kind === 'transcribe') return 0.51 * Math.max(1, Math.ceil(seconds / 60));
+  return Math.max(0.01, (chars / 1500) * 3);
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const dayStamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+const minuteStamp = (d) => `${dayStamp(d)}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
+
+/**
+ * Decide whether this call may go ahead, and count it if so.
+ * `store` needs get(key) and set(key, value, ttlSeconds); the worker uses the
+ * colo cache and the local server uses a Map, so the rules are tested once.
+ */
+export async function budgetCheck({ store, now = new Date(), source = 'unknown', kind, chars = 0, seconds = 60, limits }) {
+  const cost = priceOf(kind, { chars, seconds });
+  const minuteKey = `rl:${source}:${minuteStamp(now)}`;
+  const callsKey = `calls:${dayStamp(now)}`;
+  const rupeesKey = `rupees:${dayStamp(now)}`;
+
+  const [minuteHits, calls, rupees] = await Promise.all([store.get(minuteKey), store.get(callsKey), store.get(rupeesKey)]);
+
+  if (Number(minuteHits || 0) >= limits.perMinute) {
+    return {
+      allowed: false,
+      status: 429,
+      retryAfter: 60,
+      message: 'Too many voice requests from here in a minute. Wait a moment and try again, or paste your messages instead.',
+    };
+  }
+  if (Number(calls || 0) >= limits.dailyCalls) {
+    return {
+      allowed: false,
+      status: 429,
+      retryAfter: 3600,
+      message: 'The voice allowance for today is used up. Paste your messages instead; reading pasted text works without it.',
+    };
+  }
+  if (Number(rupees || 0) + cost > limits.dailyRupees) {
+    return {
+      allowed: false,
+      status: 429,
+      retryAfter: 3600,
+      message: 'The voice budget for today is used up. Paste your messages instead; reading pasted text works without it.',
+    };
+  }
+
+  await Promise.all([
+    store.set(minuteKey, Number(minuteHits || 0) + 1, 120),
+    store.set(callsKey, Number(calls || 0) + 1, 90000),
+    store.set(rupeesKey, Number(rupees || 0) + cost, 90000),
+  ]);
+  return { allowed: true, cost };
+}
+
+// A Map that forgets, for the local server and for tests.
+export function memoryStore() {
+  const map = new Map();
+  return {
+    async get(key) {
+      const hit = map.get(key);
+      if (!hit) return null;
+      if (hit.expires < Date.now()) {
+        map.delete(key);
+        return null;
+      }
+      return hit.value;
+    },
+    async set(key, value, ttlSeconds = 60) {
+      map.set(key, { value, expires: Date.now() + ttlSeconds * 1000 });
+    },
+  };
+}
+
+// The colo cache, which every request in this data centre can read.
+function cacheStore() {
+  const cache = caches.default;
+  const keyOf = (key) => new Request(`https://chhutta.internal/${key}`);
+  return {
+    async get(key) {
+      const hit = await cache.match(keyOf(key));
+      if (!hit) return null;
+      const n = Number(await hit.text());
+      return Number.isFinite(n) ? n : null;
+    },
+    async set(key, value, ttlSeconds = 60) {
+      await cache.put(
+        keyOf(key),
+        new Response(String(value), { headers: { 'cache-control': `max-age=${ttlSeconds}` } }),
+      );
+    },
+  };
+}
+
+function sourceOf(request) {
+  const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
+  return String(ip).split(',')[0].trim();
+}
+
+async function guard(request, env, kind, detail) {
+  const limits = limitsFrom(env);
+  const verdict = await budgetCheck({ store: cacheStore(), source: sourceOf(request), kind, ...detail, limits });
+  if (verdict.allowed) return null;
+  return json(
+    { error: verdict.message, retry_after: verdict.retryAfter },
+    verdict.status,
+    { 'retry-after': String(verdict.retryAfter) },
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/api/transcribe' && request.method === 'POST') return transcribe(request, env);
-    if (url.pathname === '/api/read' && request.method === 'POST') return readOut(request, env);
+    if (url.pathname === '/api/transcribe' && request.method === 'POST') {
+      const type = request.headers.get('content-type') || '';
+      if (!/^audio\/|octet-stream/i.test(type)) return json({ error: 'Send an audio clip.' }, 415);
+      const clip = await request.clone().arrayBuffer().catch(() => null);
+      if (!clip || !clip.byteLength) return json({ error: 'That clip was empty.' }, 400);
+      const blocked = await guard(request, env, 'transcribe', { seconds: clip ? Math.max(1, Math.ceil(clip.byteLength / 32000)) : 60 });
+      if (blocked) return blocked;
+      return transcribe(request, env);
+    }
+    if (url.pathname === '/api/read' && request.method === 'POST') {
+      const body = await request.clone().json().catch(() => ({}));
+      const chars = typeof body.text === 'string' ? body.text.trim().length : 0;
+      // A malformed request is answered before it is metered: it costs nothing
+      // upstream, so it must not eat the day's allowance either.
+      if (!chars) return json({ error: 'Send the message you want read out.' }, 400);
+      const blocked = await guard(request, env, 'read', { chars });
+      if (blocked) return blocked;
+      return readOut(request, env);
+    }
     return env.ASSETS.fetch(request);
   },
 };
@@ -58,13 +206,15 @@ async function readOut(request, env) {
   const body = await request.json().catch(() => ({}));
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_CHARS) : '';
   if (!text) return json({ error: 'Send the message you want read out.' }, 400);
+  // The page says which language it is showing; the voice follows it.
+  const lang = /^[a-z]{2}-[A-Z]{2}$/.test(String(body.lang || '')) ? String(body.lang) : 'en-IN';
 
   let res;
   try {
     res = await fetch(TTS_URL, {
       method: 'POST',
       headers: { 'api-subscription-key': key, 'content-type': 'application/json' },
-      body: JSON.stringify({ text, language_code: 'en-IN', speaker: 'shubh_enhi_ads', model: 'bulbul:v4-flash' }),
+      body: JSON.stringify({ text, language_code: lang, speaker: 'shubh_enhi_ads', model: 'bulbul:v4-flash' }),
     });
   } catch {
     return json({ error: 'Sarvam did not answer. Try again in a moment.' }, 504);
@@ -76,9 +226,9 @@ async function readOut(request, env) {
   return json({ audio, model: 'bulbul:v4-flash', chars: text.length });
 }
 
-function json(obj, status = 200) {
+function json(obj, status = 200, extra = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra },
   });
 }

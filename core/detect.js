@@ -30,6 +30,12 @@ function median(nums) {
 export function classifyMerchant(key, list) {
   const amounts = list.map((c) => c.amount);
   const med = median(amounts);
+  // The money the reader sees is the price that applies now, which is the most
+  // recent charge, not the middle of the history: a fee that crept up to 269 is
+  // 269 today, and a 2-rupee trial that became 299 is 299 today.
+  const first = amounts[0];
+  const latest = amounts[amounts.length - 1];
+  const priceRose = list.length >= 2 && latest > first * 1.05;
   const gaps = [];
   for (let i = 1; i < list.length; i++) {
     const d = daysBetween(list[i - 1].date, list[i].date);
@@ -44,30 +50,33 @@ export function classifyMerchant(key, list) {
     const weekly = gaps.filter((g) => g >= 6 && g <= 8).length;
     const yearly = gaps.filter((g) => g >= 350 && g <= 380).length;
     const spread = med ? Math.max(...amounts) / Math.min(...amounts) : 1;
+    // A bill that rose once is still the same bill: 199, 199, 649 is a price
+    // rise, not noise. Amounts may go up and never down.
+    const rising = amounts.every((a, i) => i === 0 || a >= amounts[i - 1] * 0.99);
 
-    if (monthly >= 1 && spread <= 1.15) {
+    if (monthly >= 1 && (spread <= 1.15 || rising)) {
       score += 0.55;
       cadence = 'monthly';
-      reasons.push(`charged ${list.length} times, about ${Math.round(med)} each, monthly`);
+      reasons.push(`charged ${list.length} times, ${Math.round(latest)} each, monthly`);
     } else if (weekly >= 1 && spread <= 1.15) {
       score += 0.5;
       cadence = 'weekly';
-      reasons.push(`charged weekly, ${list.length} times, about ${Math.round(med)} each`);
+      reasons.push(`charged weekly, ${list.length} times, ${Math.round(latest)} each`);
     } else if (yearly >= 1) {
       score += 0.45;
       cadence = 'yearly';
-      reasons.push(`charged once a year, about ${Math.round(med)}`);
+      reasons.push(`charged once a year, about ${Math.round(latest)}`);
     }
 
     // trial -> paid: small first charge, much bigger later
-    if (list.length >= 2 && amounts[0] <= 5 && med >= 99) {
+    if (list.length >= 2 && first <= 5 && latest >= 99) {
       score += 0.55;
-      reasons.push(`started at ${amounts[0]} then jumped to ${Math.round(med)}`);
+      reasons.push(`started at ${first} then rose to ${Math.round(latest)}`);
     }
     // fee creep
-    if (list.length >= 3 && amounts[amounts.length - 1] > amounts[0] * 1.05 && cadence) {
+    if (list.length >= 3 && priceRose && cadence) {
       score += 0.2;
-      reasons.push(`price rose from ${amounts[0]} to ${amounts[amounts.length - 1]}`);
+      reasons.push(`price rose from ${first} to ${latest}`);
     }
   }
 
@@ -85,6 +94,12 @@ export function classifyMerchant(key, list) {
     merchant: list[0].merchant,
     count: list.length,
     median: med,
+    first,
+    latest,
+    priceRose,
+    // No gap between two charges means no proven rhythm. The card says so
+    // instead of quietly claiming a monthly bill.
+    unproven: !cadence,
     cadence,
     score: Math.min(1, Number(score.toFixed(2))),
     reasons,
@@ -94,9 +109,10 @@ export function classifyMerchant(key, list) {
 
 /** Monthly-equivalent rupees for a candidate. */
 export function monthlyEquivalent(cand) {
-  if (cand.cadence === 'weekly') return cand.median * 4.33;
-  if (cand.cadence === 'yearly') return cand.median / 12;
-  return cand.median;
+  const now = typeof cand.latest === 'number' ? cand.latest : cand.median;
+  if (cand.cadence === 'weekly') return now * 4.33;
+  if (cand.cadence === 'yearly') return now / 12;
+  return now;
 }
 
 export function detectCandidates(charges) {
