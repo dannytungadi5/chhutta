@@ -336,9 +336,13 @@ export function remindersIcs(items, today = localToday(), now = new Date()) {
     // sees it. A reminder whose 09:00 has already gone is left out.
     const alarmTime = new Date(`${alarmDay}T09:00:00`);
     if (alarmTime.getTime() > now.getTime()) {
+      // RFC 5545 wants an absolute TRIGGER in UTC, so the local 09:00 is
+      // converted and written with the Z suffix. A floating stamp would be read
+      // as 09:00 UTC by strict clients, which is the wrong hour for everyone.
+      const utc = alarmTime.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
       lines.push(
         'BEGIN:VALARM',
-        `TRIGGER;VALUE=DATE-TIME:${alarmDay.replace(/-/g, '')}T090000`,
+        `TRIGGER;VALUE=DATE-TIME:${utc}`,
         'ACTION:DISPLAY',
         `DESCRIPTION:${what}`,
         'END:VALARM',

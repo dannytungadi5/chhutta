@@ -1,6 +1,7 @@
 // eval/plan-unit.mjs — checks on the plan itself: every finding gets a card, the
 // number equals the cards, and a calendar file only ever holds future dates.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { parseStatements } from '../core/parse.js';
 import { detectCandidates, findDateClash } from '../core/detect.js';
 import { decide } from '../core/decide.js';
@@ -63,23 +64,28 @@ const datedList = items.filter((i) => i.date).map((i) => i.date);
 check('calendar: every event starts on its own debit', starts.every((d, i) => d === datedList[i]), `${starts.join(',')} vs ${datedList.join(',')}`);
 // The alarm is an absolute time: 09:00 on the day it is due, so an all-day
 // event does not ring at midnight where nobody sees it.
-const alarmStamps = [...ics.matchAll(/TRIGGER;VALUE=DATE-TIME:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
+// The stamp is UTC with a Z, as RFC 5545 requires for an absolute TRIGGER. The
+// expected value is derived the same way: local 09:00 on the alarm day, then UTC.
+const alarmStamps = [...ics.matchAll(/TRIGGER;VALUE=DATE-TIME:(\d{8}T\d{6}Z)/g)].map((m) => m[1]);
 const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const utcStamp = (iso) => new Date(`${iso}T09:00:00`).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const wantAlarms = items
   .filter((i) => i.date)
-  .map((i) => `${plusDays(i.date, -(i.isEstimate ? 3 : 2))} 09:00`)
-  .filter((stamp) => Date.parse(stamp.replace(' ', 'T') + ':00') > NOW);
-check('calendar: the alarm lands at 09:00 on the promised day', alarmStamps.length === wantAlarms.length && alarmStamps.every((s, i) => s === wantAlarms[i]), `${alarmStamps.join(',')} vs ${wantAlarms.join(',')}`);
+  .map((i) => plusDays(i.date, -(i.isEstimate ? 3 : 2)))
+  .filter((day) => new Date(`${day}T09:00:00`).getTime() > NOW.getTime())
+  .map((day) => utcStamp(day));
+check('calendar: the alarm lands at local 09:00, written in UTC', alarmStamps.length === wantAlarms.length && alarmStamps.every((s, i) => s === wantAlarms[i]), `${alarmStamps.join(',')} vs ${wantAlarms.join(',')}`);
+check('calendar: every alarm stamp is UTC', alarmStamps.length > 0 && alarmStamps.every((s) => /Z$/.test(s)), alarmStamps.join(','));
 // A debit whose alarm day has already gone gets no alarm at all.
 const lateOne = remindersIcs([{ merchant: 'PRIME VIDEO', date: '2026-12-29', isEstimate: false }], TODAY, NOW) || '';
 check('calendar: an alarm that cannot arrive is not exported', lateOne.includes('BEGIN:VEVENT') && !lateOne.includes('BEGIN:VALARM'), lateOne.split('\r\n').slice(0, 6).join(' | '));
 const inTime = remindersIcs([{ merchant: 'NETFLIX', date: '2027-01-10', isEstimate: false }], TODAY, NOW) || '';
-check('calendar: a debit far enough out still gets its alarm', inTime.includes('TRIGGER;VALUE=DATE-TIME:20270108T090000') && inTime.includes('DTSTART;VALUE=DATE:20270110'), inTime.split('\r\n').slice(0, 8).join(' | '));
+check('calendar: a debit far enough out still gets its alarm', inTime.includes(`TRIGGER;VALUE=DATE-TIME:${utcStamp('2027-01-08')}`) && inTime.includes('DTSTART;VALUE=DATE:20270110'), inTime.split('\r\n').slice(0, 8).join(' | '));
 // A reminder due today is still useful before nine in the morning, and not after.
 const dueToday = { merchant: 'SPOTIFY', date: '2026-12-30', isEstimate: false };
 const beforeNine = remindersIcs([dueToday], TODAY, new Date('2026-12-28T08:30:00')) || '';
 const afterNine = remindersIcs([dueToday], TODAY, new Date('2026-12-28T09:30:00')) || '';
-check('calendar: a reminder due today before 09:00 is kept', beforeNine.includes('TRIGGER;VALUE=DATE-TIME:20261228T090000'), beforeNine.split('\r\n').slice(0, 8).join(' | '));
+check('calendar: a reminder due today before 09:00 is kept', beforeNine.includes(`TRIGGER;VALUE=DATE-TIME:${utcStamp('2026-12-28')}`), beforeNine.split('\r\n').slice(0, 8).join(' | '));
 check('calendar: the same reminder after 09:00 is dropped', !afterNine.includes('BEGIN:VALARM') && afterNine.includes('BEGIN:VEVENT'), afterNine.split('\r\n').slice(0, 8).join(' | '));
 check('calendar: empty list makes no file', remindersIcs([], TODAY) === null);
 
@@ -167,7 +173,19 @@ const cal2 = remindersIcs(withEvidence.cancels.map((c) => ({ merchant: c.merchan
 const calEvents = cal2.split('BEGIN:VEVENT').length - 1;
 const alarms = cal2.split('BEGIN:VALARM').length - 1;
 check('calendar: one alarm per event that still has time', calEvents > 0 && alarms <= calEvents, `${alarms} alarms for ${calEvents} events`);
-check('calendar: every alarm is an absolute 09:00', !/TRIGGER:-P/.test(cal2) && (cal2.match(/TRIGGER;VALUE=DATE-TIME:\d{8}T090000/g) || []).length === alarms, (cal2.match(/TRIGGER[^\r\n]*/g) || []).join(','));
+check('calendar: every alarm is an absolute UTC stamp', !/TRIGGER:-P/.test(cal2) && (cal2.match(/TRIGGER;VALUE=DATE-TIME:\d{8}T\d{6}Z/g) || []).length === alarms, (cal2.match(/TRIGGER[^\r\n]*/g) || []).join(','));
+
+// The same file built where the reader lives in India has to say 03:30Z, not
+// 09:00Z: the alarm is local nine in the morning, converted once.
+const istScript = [
+  "import('./core/plan.js').then((m) => {",
+  "  const ics = m.remindersIcs([{ merchant: 'NETFLIX', date: '2027-01-10', isEstimate: false }], '2026-12-28', new Date('2026-12-28T08:00:00'));",
+  "  const line = ics.split(String.fromCharCode(13)).join('').split(String.fromCharCode(10)).find((l) => l.startsWith('TRIGGER'));",
+  "  console.log(line);",
+  "});",
+].join('\n');
+const istRun = execFileSync(process.execPath, ['-e', istScript], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, TZ: 'Asia/Kolkata' }, encoding: 'utf8' }).trim();
+check('calendar: nine in the morning in India is 03:30Z', istRun === 'TRIGGER;VALUE=DATE-TIME:20270108T033000Z', istRun);
 
 // The card must never claim a price that was never charged.
 const creepPlan = planFor(fixtures.find((f) => f.id === 'fee-creep').sms.join('\n'));

@@ -509,7 +509,9 @@ function renderTimeline() {
     // and the row says so instead of promising one.
     const lead = u.isEstimate ? 3 : 2;
     const alarmDay = new Date(Date.parse(`${u.date}T00:00:00Z`) - lead * 86400000).toISOString().slice(0, 10);
-    if (alarmDay <= localToday()) {
+    // The same rule the calendar file uses: the alarm is 09:00 local on that
+    // day, and the warning only shows when that moment has already gone.
+    if (new Date(`${alarmDay}T09:00:00`).getTime() <= Date.now()) {
       li.classList.add('late-alarm');
       const late = document.createElement('span');
       late.className = 'late-chip';
