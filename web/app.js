@@ -271,6 +271,8 @@ function card(c) {
   el.querySelector('.tick-text').textContent = T('card.tick');
   el.querySelector('.copy span').textContent = T('card.copy');
   el.querySelector('.play span').textContent = T('card.listen');
+  el.querySelector('.play').title = T('a11y.listen');
+  el.querySelector('.play').setAttribute('aria-label', T('a11y.listen'));
   el.querySelector('.firm summary').textContent = T('card.firm.summary');
   el.querySelector('.copy-firm span').textContent = T('card.firm.copy');
   el.querySelector('.evidence summary').textContent = T('card.evidence.summary');
@@ -605,6 +607,10 @@ function applyLang(lang, rerun = true) {
   if (els.lang) els.lang.value = state.lang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = T(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = T(el.dataset.i18nPlaceholder);
+  // Names that only screen readers read: the language picker, the tab list, the
+  // microphone button. They change with the language like everything else.
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', T(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = T(el.dataset.i18nTitle);
   setRead(recorder.isRecording() ? 'Stop' : T('btn.speak'));
   if (rerun && !els.result.hidden) {
     const ticked = new Set(state.ticked);

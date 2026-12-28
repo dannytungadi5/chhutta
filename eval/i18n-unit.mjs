@@ -76,6 +76,14 @@ const used = [...page.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
 const missingHi = used.filter((k) => !/[\u0900-\u097F]/.test(t('hi', k)) && t('hi', k) === t('en', k));
 check("page: every marked string has a Hindi version", used.length > 20 && missingHi.length === 0, missingHi.join(", "));
 
+// Names that only a screen reader reads are translated too: the language
+// picker, the tab list, the microphone button and the Listen button.
+const a11yKeys = ['a11y.lang', 'a11y.tabs', 'a11y.speak', 'a11y.listen'];
+const a11yBad = a11yKeys.filter((k) => !/[\u0900-\u097F]/.test(t('hi', k)) || t('hi', k) === t('en', k));
+check('hindi: the screen-reader names are Hindi', a11yBad.length === 0, a11yBad.join(', '));
+const pageA11y = [...page.matchAll(/data-i18n-(aria|title)="([^"]+)"/g)].map((m) => m[2]);
+check('page: every aria or title hook has a Hindi version', pageA11y.length >= 3 && pageA11y.every((k) => /[\u0900-\u097F]/.test(t('hi', k))), pageA11y.join(', '));
+
 // The label on a dated bill is built in the reader's language, not glued on in English.
 check('hindi: the expected label is in Hindi', /[\u0900-\u097F]/.test(t('hi', 'label.expected', { rough: 'x' })) && !/expected/.test(t('hi', 'label.expected', { rough: 'x' })), t('hi', 'label.expected', { rough: 'x' }));
 check('hindi: the possible-amount label is in Hindi', !/\/mo\b/.test(t('hi', 'amount.possible', { amount: '\u20b91,499' })), t('hi', 'amount.possible', { amount: '\u20b91,499' }));

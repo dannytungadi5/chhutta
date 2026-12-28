@@ -44,7 +44,7 @@
       <a href="#how" data-i18n="nav.how">How it works</a>
       <a href="#limits" data-i18n="nav.limits">What it won't do</a>
       <span class="pill"><span class="pip"></span><span data-i18n="nav.pill">Reads here. Only voice goes to Sarvam</span></span>
-      <label class="lang"><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
+      <label class="lang"><select id="lang" data-i18n-aria="a11y.lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
     </nav>
   </div>
 </header>
@@ -74,7 +74,7 @@
       <textarea id="sms" spellcheck="false" placeholder="Rs.199.00 debited from A/c XX4412 on 03-12-26 to NETFLIX via UPI..." data-i18n-placeholder="input.placeholder"></textarea>
       <div class="row">
         <button id="sample" class="ghost" type="button"><svg class="ic"><use href="#i-spark"/></svg><span class="lbl" data-i18n="btn.sample">Use a sample</span></button>
-        <button id="read" class="ghost" type="button" title="Speak your messages instead of typing"><svg class="ic"><use href="#i-mic"/></svg><span class="lbl" data-i18n="btn.speak">Speak it</span></button>
+        <button id="read" class="ghost" type="button" data-i18n-title="a11y.speak" title="Speak your messages instead of typing"><svg class="ic"><use href="#i-mic"/></svg><span class="lbl" data-i18n="btn.speak">Speak it</span></button>
         <button id="go" class="primary" type="button"><svg class="ic"><use href="#i-scan"/></svg><span class="lbl" data-i18n="btn.find">Find the leaks</span></button>
       </div>
       <p id="note" class="note" hidden></p>
@@ -97,7 +97,7 @@
         <p id="undoBar" class="undo-bar" hidden><span id="undoText"></span><button id="undoBtn" class="ghost" type="button" data-i18n="undo.button">Undo</button></p>
       </div>
 
-      <div class="tabs" role="tablist" aria-label="Your report">
+      <div class="tabs" role="tablist" data-i18n-aria="a11y.tabs" aria-label="Your report">
         <button class="tab" id="tab-leaks" type="button" role="tab" aria-selected="true" aria-controls="panel-leaks" data-tab="leaks"><span data-i18n="tab.leaks">Leaks</span> <span class="count" id="countLeaks">0</span></button>
         <button class="tab" id="tab-days" type="button" role="tab" aria-selected="false" aria-controls="panel-days" data-tab="days" tabindex="-1"><span data-i18n="tab.days">Next 30 days</span> <span class="count" id="countDays">0</span></button>
         <button class="tab" id="tab-chosen" type="button" role="tab" aria-selected="false" aria-controls="panel-chosen" data-tab="chosen" tabindex="-1"><span data-i18n="tab.chosen">Bills you chose</span> <span class="count" id="countChosen">0</span></button>

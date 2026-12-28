@@ -425,6 +425,17 @@ try {
   await hi.reload({ waitUntil: 'domcontentloaded' });
   await settle(600);
   const remembered = await hi.$eval('#lang', (el) => el.value);
+  const hiA11y = await hi.evaluate(() => ({
+    lang: document.getElementById('lang').getAttribute('aria-label'),
+    tabs: document.querySelector('.tabs').getAttribute('aria-label'),
+    speak: document.getElementById('read').getAttribute('title'),
+    listen: (document.querySelector('#cancels .card .play') || {}).title || '',
+  }));
+  const devanagari = (v) => /[\u0900-\u097F]/.test(v || '');
+  check('hindi: the language picker announces Hindi', devanagari(hiA11y.lang), hiA11y.lang);
+  check('hindi: the tab list announces Hindi', devanagari(hiA11y.tabs), hiA11y.tabs);
+  check('hindi: the microphone button announces Hindi', devanagari(hiA11y.speak), hiA11y.speak);
+  check('hindi: the Listen button announces Hindi', devanagari(hiA11y.listen), hiA11y.listen);
   check('hindi: the choice is remembered', remembered === 'hi', remembered);
   await hi.close();
 

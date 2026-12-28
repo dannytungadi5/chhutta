@@ -311,7 +311,7 @@ function slug(s) {
     .replace(/^-+|-+$/g, '') || 'bill';
 }
 
-export function remindersIcs(items, today = localToday()) {
+export function remindersIcs(items, today = localToday(), now = new Date()) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const events = [];
   for (const c of items || []) {
@@ -331,12 +331,14 @@ export function remindersIcs(items, today = localToday()) {
       `SUMMARY:${what}`,
       'DESCRIPTION:Prepared message is in your Chhutta report.',
     ];
-    // No alarm when its day is already gone: the page says so instead, and a
-    // calendar should not be handed a reminder that cannot arrive in time.
-    if (alarmDay > today) {
+    // The alarm rings at 09:00 local on the day it is due, not at midnight: an
+    // all-day event puts a midnight alarm at the top of the night, where nobody
+    // sees it. A reminder whose 09:00 has already gone is left out.
+    const alarmTime = new Date(`${alarmDay}T09:00:00`);
+    if (alarmTime.getTime() > now.getTime()) {
       lines.push(
         'BEGIN:VALARM',
-        `TRIGGER:-P${lead}D`,
+        `TRIGGER;VALUE=DATE-TIME:${alarmDay.replace(/-/g, '')}T090000`,
         'ACTION:DISPLAY',
         `DESCRIPTION:${what}`,
         'END:VALARM',

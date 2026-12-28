@@ -8,6 +8,8 @@ import { buildPlan, remindersIcs } from '../core/plan.js';
 
 const fixtures = JSON.parse(fs.readFileSync(new URL('../fixtures/statements.json', import.meta.url)));
 const TODAY = '2026-12-28';
+// A fixed clock, so the alarm-time checks do not depend on when the suite runs.
+const NOW = new Date('2026-12-28T08:00:00');
 
 let pass = 0;
 let fail = 0;
@@ -59,14 +61,26 @@ check('calendar: no event in the past', days.every((d) => d > TODAY), days.join(
 const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
 const datedList = items.filter((i) => i.date).map((i) => i.date);
 check('calendar: every event starts on its own debit', starts.every((d, i) => d === datedList[i]), `${starts.join(',')} vs ${datedList.join(',')}`);
-const triggers = [...ics.matchAll(/TRIGGER:-P(\d)D/g)].map((m) => Number(m[1]));
-const leads = items.filter((i) => i.date).map((i) => (i.isEstimate ? 3 : 2));
-check('calendar: the alarm fires the number of days the row promises', triggers.every((t, i) => t === leads[i]), `${triggers.join(',')} vs ${leads.join(',')}`);
+// The alarm is an absolute time: 09:00 on the day it is due, so an all-day
+// event does not ring at midnight where nobody sees it.
+const alarmStamps = [...ics.matchAll(/TRIGGER;VALUE=DATE-TIME:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const wantAlarms = items
+  .filter((i) => i.date)
+  .map((i) => `${plusDays(i.date, -(i.isEstimate ? 3 : 2))} 09:00`)
+  .filter((stamp) => Date.parse(stamp.replace(' ', 'T') + ':00') > NOW);
+check('calendar: the alarm lands at 09:00 on the promised day', alarmStamps.length === wantAlarms.length && alarmStamps.every((s, i) => s === wantAlarms[i]), `${alarmStamps.join(',')} vs ${wantAlarms.join(',')}`);
 // A debit whose alarm day has already gone gets no alarm at all.
-const lateOne = remindersIcs([{ merchant: 'PRIME VIDEO', date: '2026-12-29', isEstimate: false }], TODAY) || '';
+const lateOne = remindersIcs([{ merchant: 'PRIME VIDEO', date: '2026-12-29', isEstimate: false }], TODAY, NOW) || '';
 check('calendar: an alarm that cannot arrive is not exported', lateOne.includes('BEGIN:VEVENT') && !lateOne.includes('BEGIN:VALARM'), lateOne.split('\r\n').slice(0, 6).join(' | '));
-const inTime = remindersIcs([{ merchant: 'NETFLIX', date: '2027-01-10', isEstimate: false }], TODAY) || '';
-check('calendar: a debit far enough out still gets its alarm', inTime.includes('TRIGGER:-P2D') && inTime.includes('DTSTART;VALUE=DATE:20270110'), inTime.split('\r\n').slice(0, 8).join(' | '));
+const inTime = remindersIcs([{ merchant: 'NETFLIX', date: '2027-01-10', isEstimate: false }], TODAY, NOW) || '';
+check('calendar: a debit far enough out still gets its alarm', inTime.includes('TRIGGER;VALUE=DATE-TIME:20270108T090000') && inTime.includes('DTSTART;VALUE=DATE:20270110'), inTime.split('\r\n').slice(0, 8).join(' | '));
+// A reminder due today is still useful before nine in the morning, and not after.
+const dueToday = { merchant: 'SPOTIFY', date: '2026-12-30', isEstimate: false };
+const beforeNine = remindersIcs([dueToday], TODAY, new Date('2026-12-28T08:30:00')) || '';
+const afterNine = remindersIcs([dueToday], TODAY, new Date('2026-12-28T09:30:00')) || '';
+check('calendar: a reminder due today before 09:00 is kept', beforeNine.includes('TRIGGER;VALUE=DATE-TIME:20261228T090000'), beforeNine.split('\r\n').slice(0, 8).join(' | '));
+check('calendar: the same reminder after 09:00 is dropped', !afterNine.includes('BEGIN:VALARM') && afterNine.includes('BEGIN:VEVENT'), afterNine.split('\r\n').slice(0, 8).join(' | '));
 check('calendar: empty list makes no file', remindersIcs([], TODAY) === null);
 
 // The sample on the landing page has to stay true to the sample report.
@@ -153,7 +167,7 @@ const cal2 = remindersIcs(withEvidence.cancels.map((c) => ({ merchant: c.merchan
 const calEvents = cal2.split('BEGIN:VEVENT').length - 1;
 const alarms = cal2.split('BEGIN:VALARM').length - 1;
 check('calendar: one alarm per event that still has time', calEvents > 0 && alarms <= calEvents, `${alarms} alarms for ${calEvents} events`);
-check('calendar: the alarm fires the promised days before the debit', /TRIGGER:-P[23]D/.test(cal2) && !/TRIGGER:-P1D/.test(cal2), (cal2.match(/TRIGGER:-P\dD/g) || []).join(','));
+check('calendar: every alarm is an absolute 09:00', !/TRIGGER:-P/.test(cal2) && (cal2.match(/TRIGGER;VALUE=DATE-TIME:\d{8}T090000/g) || []).length === alarms, (cal2.match(/TRIGGER[^\r\n]*/g) || []).join(','));
 
 // The card must never claim a price that was never charged.
 const creepPlan = planFor(fixtures.find((f) => f.id === 'fee-creep').sms.join('\n'));
