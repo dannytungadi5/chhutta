@@ -5,6 +5,8 @@ import { buildPlan, rupees, pretty } from '/core/plan.js';
 import { createRecorder } from '/web/recorder.js';
 
 const $ = (id) => document.getElementById(id);
+// Set by the build: true when the page ships with the two Sarvam routes behind it.
+const API = typeof __CHHUTTA_API__ !== 'undefined' && __CHHUTTA_API__;
 const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function inr(n) {
@@ -162,12 +164,18 @@ function card(c) {
     <div class="who"><span class="name"></span><span class="amount"></span></div>
     <p class="why"></p>
     <pre></pre>
-    <button class="ghost copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy the message</span></button>`;
+    <div class="acts">
+      <button class="ghost copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy the message</span></button>
+      <button class="ghost play" type="button" title="Hear it read out by Sarvam"><svg class="ic"><use href="#i-play"/></svg><span>Listen</span></button>
+    </div>`;
   el.querySelector('.name').textContent = c.merchant;
   el.querySelector('.amount').textContent = `${rupees(c.rupeesPerMonth)}/mo`;
   const base = c.when ? `${c.why}. ${c.when}` : c.why;
   el.querySelector('.why').textContent = c.line ? `${base} ${c.line}` : base;
   el.querySelector('pre').textContent = c.preparedText;
+  const playBtn = el.querySelector('.play');
+  if (API) playBtn.addEventListener('click', () => playAloud(c.preparedText, playBtn));
+  else playBtn.remove();
   el.querySelector('.copy').addEventListener('click', async (e) => {
     await navigator.clipboard.writeText(c.preparedText);
     const label = e.currentTarget.querySelector('span');
@@ -175,6 +183,38 @@ function card(c) {
     setTimeout(() => (label.textContent = 'Copy the message'), 1600);
   });
   return el;
+}
+
+// One spoken copy per message per visit: pressing Listen twice costs nothing.
+const spoken = new Map();
+
+async function playAloud(text, btn) {
+  const label = btn.querySelector('span');
+  if (spoken.has(text)) {
+    new Audio(spoken.get(text)).play();
+    return;
+  }
+  btn.disabled = true;
+  label.textContent = 'Reading\u2026';
+  try {
+    const res = await fetch('/api/read', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not read that out just now.');
+    const src = 'data:audio/wav;base64,' + data.audio;
+    spoken.set(text, src);
+    await new Audio(src).play();
+    label.textContent = 'Listen';
+  } catch (err) {
+    els.note.hidden = false;
+    els.note.textContent = String(err.message || err);
+    label.textContent = 'Listen';
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function moveCard(m) {
