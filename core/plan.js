@@ -74,7 +74,7 @@ export function nextChargeFor(cand, today, lang = 'en') {
       isEstimate: false,
       lastDate: last ? last.date : null,
       when: t(lang, 'when.announced', { date: pretty(announced.date, lang) }),
-      label: `scheduled ${pretty(announced.date, lang)}`,
+      label: t(lang, 'label.scheduled', { date: pretty(announced.date, lang) }),
       textAnchor: { date: announced.date, upcoming: true },
     };
   }
@@ -94,7 +94,7 @@ export function nextChargeFor(cand, today, lang = 'en') {
       // The pattern says a debit should have landed and no message shows it.
       missed: skipped > 0,
       when: t(lang, 'when.estimate', { date: pretty(last.date, lang), rough: rough(expected, lang) }),
-      label: `expected ${rough(expected, lang)}`,
+      label: t(lang, 'label.expected', { rough: rough(expected, lang) }),
       textAnchor: { date: last.date, upcoming: false },
     };
   }
@@ -166,6 +166,15 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
       when: next.when,
       why: lang === 'en' ? d.reasons[0] || 'repeats, but you chose it' : whyText(d, lang),
       rail: railText(d.charges, lang),
+      unproven: !!d.unproven,
+      unprovenNote: d.unproven
+        ? d.count === 1
+          ? t(lang, 'note.unprovenOne')
+          : d.count === 2 && d.priceRose
+            ? t(lang, 'note.unprovenTwo')
+            : t(lang, 'note.unprovenMany', { count: d.count })
+        : null,
+      priceNote: d.priceRose ? t(lang, 'note.priceRose', { first: rupees(d.first), latest: rupees(d.latest) }) : null,
       evidence: evidenceOf(d.charges),
       preparedText: cancellationText(cleanName(d.merchant), next.textAnchor, lang),
     };
@@ -197,6 +206,9 @@ export function buildPlan({ flagged, dropped, charges, dateClash, explanations, 
     let repeat = false;
     for (let guard = 0; date && date <= horizon && guard < 12; guard++) {
       upcoming.push({
+        // A reminder belongs to one dated debit, so a weekly charge can be
+        // ticked for one date without silencing the rest.
+        id: `${x.key}@${date}`,
         key: x.key,
         merchant: x.merchant,
         date,

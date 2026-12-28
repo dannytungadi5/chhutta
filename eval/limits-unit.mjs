@@ -81,5 +81,26 @@ try {
   server.kill('SIGTERM');
 }
 
+// A clip the worker refuses must not be metered: the size check comes first.
+let cacheWrites = 0;
+globalThis.caches = {
+  default: {
+    async match() { return null; },
+    async put() { cacheWrites++; },
+  },
+};
+const { default: worker } = await import('../_worker.js');
+const oversize = new Uint8Array(6 * 1024 * 1024 + 1);
+const tooLong = await worker.fetch(
+  new Request('https://chhutta.example/api/transcribe', {
+    method: 'POST',
+    headers: { 'content-type': 'audio/webm' },
+    body: oversize,
+  }),
+  { SARVAM_API_KEY: 'test-key', ASSETS: { fetch: async () => new Response('ok') } },
+);
+check('transcribe: an oversize clip is refused with 413', tooLong.status === 413, String(tooLong.status));
+check('transcribe: the refusal comes before the meter', cacheWrites === 0, `${cacheWrites} budget writes`);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

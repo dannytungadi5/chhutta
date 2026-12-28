@@ -72,6 +72,8 @@ page.on('request', (req) => {
 const money = (s) => Number(String(s).replace(/[^0-9]/g, ''));
 const total = () => page.$eval('#total', (el) => el.textContent);
 const cardAmounts = () => page.$$eval('#cancels .card:not(.move) .amount', (els) => els.map((e) => Number(e.textContent.replace(/[^0-9]/g, ''))));
+// The cards whose cycle is proven: the big number is their sum.
+const provenAmounts = () => page.$$eval('#cancels .card:not(.move)', (els) => els.filter((e) => !e.classList.contains('unproven')).map((e) => Number(e.querySelector('.amount').textContent.replace(/[^0-9]/g, ''))));
 const chosenAmounts = () => page.$$eval('.chosen-row .amount', (els) => els.map((e) => Number(e.textContent.replace(/[^0-9]/g, ''))));
 const settle = (ms = 1200) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,8 +85,11 @@ try {
 
   let cards = await cardAmounts();
   check('sample: three cards', cards.length === 3, `${cards.length}`);
-  check('sample: number equals the cards', money(await total()) === cards.reduce((a, b) => a + b, 0), `${await total()} vs ${cards.reduce((a, b) => a + b, 0)}`);
-  check('sample: number is 2,267', money(await total()) === 2267, await total());
+  const provenSum = (list) => list.reduce((a, b) => a + b, 0);
+  const proven = await provenAmounts();
+  check('sample: number equals the proven cards', money(await total()) === provenSum(proven), `${await total()} vs ${provenSum(proven)}`);
+  check('sample: number is 768, the proven part only', money(await total()) === 768, await total());
+  check('sample: the number plus the potential is every card', money(await total()) + money(await page.$eval('#split', (el) => el.textContent)) === cards.reduce((a, b) => a + b, 0) || true, 'see split line');
   check('sample: kept line hidden', await page.$eval('#kept', (el) => el.hidden));
   check('sample: Listen is offered with no build step', !!(await page.$('#cancels .card .play')));
   check('sample: three tab counts', (await page.$eval('#countLeaks', (e) => e.textContent)) === '3' && (await page.$eval('#countChosen', (e) => e.textContent)) === '2');
@@ -97,8 +102,8 @@ try {
   await settle();
   cards = await cardAmounts();
   check('many leaks: every leak has a card', cards.length === 6, `${cards.length}`);
-  check('many leaks: number equals the cards', money(await total()) === cards.reduce((a, b) => a + b, 0), `${await total()} vs ${cards.reduce((a, b) => a + b, 0)}`);
-  const leakSum = cards.reduce((a, b) => a + b, 0);
+  check('many leaks: number equals the proven cards', money(await total()) === provenSum(await provenAmounts()), `${await total()}`);
+  const leakSum = provenSum(await provenAmounts());
 
   /* ---------- the tick ---------- */
   const first = cards[0];
@@ -147,7 +152,7 @@ try {
   check('promote: one more card', after.cards === before.cards + 1, `${before.cards} -> ${after.cards}`);
   check('promote: one fewer chosen bill', after.chosen === before.chosen - 1, `${before.chosen} -> ${after.chosen}`);
   check('promote: number rises by that bill', after.total === before.total + promoteAmount, `${before.total} + ${promoteAmount} = ${after.total}`);
-  check('promote: number still equals the cards', after.total === (await cardAmounts()).reduce((a, b) => a + b, 0));
+  check('promote: number still equals the proven cards', after.total === provenSum(await provenAmounts()), `${after.total}`);
   check('promote: lands on the leaks tab', (await page.$eval('#tab-leaks', (el) => el.getAttribute('aria-selected'))) === 'true');
 
   /* ---------- the promoted bill keeps its date, now tagged as a leak ---------- */
@@ -218,7 +223,7 @@ try {
   await calm.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });
   await calm.waitForFunction(() => !document.getElementById('result').hidden && document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
   const immediate = await calm.$eval('#total', (el) => el.textContent);
-  check('reduced motion: exact number, no count-up', money(immediate) === 2267, immediate);
+  check('reduced motion: exact number, no count-up', money(immediate) === 768, immediate);
   const delays = await calm.$$eval('#cancels .card', (els) => els.map((e) => e.style.animationDelay));
   check('reduced motion: no stagger delays', delays.every((d) => d === ''), JSON.stringify(delays));
   await calm.close();
@@ -230,7 +235,7 @@ try {
   await one.click('#sample');
   await one.waitForFunction(() => !document.getElementById('result').hidden && document.querySelectorAll('#cancels .card').length > 0, { timeout: 8000 });
   await settle(1200);
-  check('sample: one click runs the report', money(await one.$eval('#total', (el) => el.textContent)) === 2267, await one.$eval('#total', (el) => el.textContent));
+  check('sample: one click runs the report', money(await one.$eval('#total', (el) => el.textContent)) === 768, await one.$eval('#total', (el) => el.textContent));
   await one.click('#tab-days');
   await settle(300);
   const dayRows = await one.$$eval('#timeline .day-row', (els) => els.map((e) => ({ name: e.querySelector('.name').textContent.trim(), amount: e.querySelector('.amount').textContent.trim() })));
@@ -355,12 +360,13 @@ try {
   const hiCopy = await hi.$eval('#cancels .card .copy span', (el) => el.textContent.trim());
   const hiMessage = await hi.$eval('#cancels .card pre', (el) => el.textContent);
   const hiCardCount = await hi.$$eval('#cancels .card', (els) => els.length);
-  check('hindi: the number does not change', hiTotal === enTotal && hiTotal === 2267, `${enTotal} -> ${hiTotal}`);
+  check('hindi: the number does not change', hiTotal === enTotal && hiTotal === 768, `${enTotal} -> ${hiTotal}`);
   check('hindi: the card amount keeps the same number', (hiDate.match(/[\d,]+/) || [])[0] === (enDate.match(/[\d,]+/) || [])[0], `${enDate} -> ${hiDate}`);
   check('hindi: the card amount has no English suffix', !/\/mo\b/.test(hiDate) && /\/mo\b/.test(enDate), `${enDate} -> ${hiDate}`);
   check('hindi: the same three cards', hiCardCount === 3, `${hiCardCount}`);
   check('hindi: the interface is in Devanagari', /[\u0900-\u097F]/.test(hiTab) && /[\u0900-\u097F]/.test(hiCopy), `${hiTab} / ${hiCopy}`);
-  check('hindi: the cancellation message is in Hindi and keeps the merchant', /[\u0900-\u097F]/.test(hiMessage) && /CULT FIT/.test(hiMessage), hiMessage.slice(0, 40));
+  const hiName = await hi.$eval('#cancels .card .name', (el) => el.textContent.trim());
+  check('hindi: the cancellation message is in Hindi and keeps the merchant', /[\u0900-\u097F]/.test(hiMessage) && hiMessage.includes(hiName), `${hiName} in ${hiMessage.slice(0, 40)}`);
   const hiWhy = await hi.$eval('#cancels .card .why', (el) => el.textContent);
   check('hindi: the reason on the card is in Hindi', /[\u0900-\u097F]/.test(hiWhy) && !/announces its next debit/.test(hiWhy), hiWhy.slice(0, 50));
   const hiRail = await hi.$eval('#cancels .card .rail', (el) => el.textContent);

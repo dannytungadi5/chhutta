@@ -151,7 +151,10 @@ export default {
       if (!/^audio\/|octet-stream/i.test(type)) return json({ error: 'Send an audio clip.' }, 415);
       const clip = await request.clone().arrayBuffer().catch(() => null);
       if (!clip || !clip.byteLength) return json({ error: 'That clip was empty.' }, 400);
-      const blocked = await guard(request, env, 'transcribe', { seconds: clip ? Math.max(1, Math.ceil(clip.byteLength / 32000)) : 60 });
+      // A clip we are going to refuse anyway must not eat the day's allowance:
+      // the size check comes before the meter, not after it.
+      if (clip.byteLength > MAX_AUDIO_BYTES) return json({ error: 'That clip is too long. Keep it under a minute.' }, 413);
+      const blocked = await guard(request, env, 'transcribe', { seconds: Math.max(1, Math.ceil(clip.byteLength / 32000)) });
       if (blocked) return blocked;
       return transcribe(request, env);
     }

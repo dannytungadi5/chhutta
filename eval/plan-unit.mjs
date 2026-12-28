@@ -176,5 +176,12 @@ const landing = fs.readFileSync(new URL('../landing/index.html', import.meta.url
 const hero = (landing.match(/heroAmount">\u20b9([\d,]+)</) || [])[1];
 check('landing: the hero number equals the sample total', !!hero && hero.replace(/,/g, '') === String(demo.monthlyTotal), `${hero} vs ${demo.monthlyTotal}`);
 
+// One reminder per dated debit, so a weekly charge can be ticked per date.
+check('weekly: every dated debit has its own identity', new Set(weekly.upcoming.map((u) => u.id)).size === weekly.upcoming.length && weekly.upcoming.every((u) => String(u.id).includes('@')), JSON.stringify(weekly.upcoming.map((u) => u.id)));
+
+// A bill the reader chose carries the same facts as a leak, so promoting it
+// keeps its rail and its warning.
+check('chosen bills keep the rail and the note', demo.committed.length > 0 && demo.committed.every((c) => c.rail && typeof c.rail.chip === 'string'), JSON.stringify(demo.committed.map((c) => c.rail && c.rail.id)));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

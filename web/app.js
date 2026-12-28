@@ -42,7 +42,7 @@ const els = {
   cancels: $('cancels'), moves: $('moves'),
   committedList: $('committedList'), timeline: $('timeline'),
   undoBar: $('undoBar'), undoText: $('undoText'), undoBtn: $('undoBtn'),
-  year: $('year'), split: $('split'), share: $('share'), lang: $('lang'),
+  year: $('year'), yearCheck: $('yearCheck'), split: $('split'), share: $('share'), lang: $('lang'),
   leaksEmpty: $('leaksEmpty'), daysEmpty: $('daysEmpty'), chosenEmpty: $('chosenEmpty'),
   icsLeaks: $('icsLeaks'), icsDays: $('icsDays'),
   countLeaks: $('countLeaks'), countDays: $('countDays'), countChosen: $('countChosen'),
@@ -102,7 +102,9 @@ function setTotal(target, animate) {
 function updateHead(animate) {
   const open = state.leaks.filter((c) => !state.ticked.has(c.key));
   const done = state.leaks.filter((c) => state.ticked.has(c.key));
-  const total = open.reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const total = proven;
   const kept = done.reduce((sum, c) => sum + c.rupeesPerMonth, 0);
   setTotal(total, animate);
   els.sub.textContent = state.leaks.length
@@ -110,13 +112,13 @@ function updateHead(animate) {
     : T('head.none', { debits: state.chargeCount });
   els.kept.hidden = kept === 0;
   els.kept.textContent = T('head.kept', { amount: rupees(kept) });
-  // The total is one number; this line says how much of it rests on a clear
-  // pattern and how much the reader still has to check.
-  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
-  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  // The number above is only what a clear pattern proves. Money that may be
+  // leaving is named separately, so the big number never overstates.
   els.split.hidden = check === 0;
   els.split.textContent = check ? T('head.split', { proven: rupees(proven), check: rupees(check) }) : '';
   els.year.textContent = total ? T('head.year', { amount: rupees(total * 12) }) : '';
+  els.yearCheck.hidden = check === 0;
+  els.yearCheck.textContent = check ? T('head.yearCheck', { amount: rupees(check * 12) }) : '';
 }
 
 // A leak the reader has ticked off is done: it leaves the dated list and its
@@ -158,9 +160,23 @@ for (const tab of tabs) {
 
 /* ---------- leaks ---------- */
 
+function groupHead(label, amount) {
+  const head = document.createElement('p');
+  head.className = 'group-head';
+  head.textContent = `${label} \u00b7 ${T('amount.perMonth', { amount: rupees(amount) })}`;
+  return head;
+}
+
 function renderLeaks() {
   els.cancels.innerHTML = '';
-  state.leaks.forEach((c, i) => {
+  // Two groups, each with its own subtotal, so the two numbers above the cards
+  // are the sums of the cards the reader can see.
+  const provenCards = state.leaks.filter((c) => !c.unproven);
+  const checkCards = state.leaks.filter((c) => c.unproven);
+  const sum = (list) => list.reduce((s, c) => s + c.rupeesPerMonth, 0);
+  if (provenCards.length) els.cancels.appendChild(groupHead(T('head.groupProven'), sum(provenCards)));
+  let drawn = 0;
+  [...provenCards, ...checkCards].forEach((c, i) => {
     const el = card(c);
     if (!REDUCE) {
       el.style.animationDelay = 120 + i * 90 + 'ms';
@@ -171,6 +187,10 @@ function renderLeaks() {
         el.style.transform = 'none';
       }, 700 + i * 90);
     }
+    if (c.unproven && drawn === provenCards.length) {
+      els.cancels.appendChild(groupHead(T('head.groupCheck'), sum(checkCards)));
+    }
+    drawn++;
     els.cancels.appendChild(el);
   });
 
@@ -235,7 +255,9 @@ function card(c) {
   howItems[2].textContent = T('card.how.3');
   el.querySelector('.how-cancel p').textContent = T('card.how.rule');
   el.querySelector('.name').textContent = c.merchant;
-  el.querySelector('.amount').textContent = T('amount.perMonth', { amount: rupees(c.rupeesPerMonth) });
+  el.querySelector('.amount').textContent = c.unproven
+    ? T('amount.possible', { amount: rupees(c.rupeesPerMonth) })
+    : T('amount.perMonth', { amount: rupees(c.rupeesPerMonth) });
   // Hindi sentences end in a danda, so they get no Latin full stop added.
   const sentence = (t) => (t && !/[.!?।]$/.test(t) ? `${t}.` : t);
   const bits = [sentence(c.why), c.when, c.priceNote, c.missedNote, c.unprovenNote, c.line].filter(Boolean);
@@ -425,12 +447,13 @@ function renderTimeline() {
     const li = document.createElement('li');
     li.className = 'day-row';
     li.dataset.key = u.key;
+    li.dataset.id = u.id;
     li.innerHTML = `
       <span class="day"></span>
       <span class="name"></span>
       <span class="amount"></span>
       <span class="tag"></span>
-      <label class="remind"><input type="checkbox"${state.reminded.has(u.key) ? ' checked' : ''} /><span>${T('row.remind')}</span></label>`;
+      <label class="remind"><input type="checkbox"${state.reminded.has(u.id) ? ' checked' : ''} /><span>${T('row.remind')}</span></label>`;
     li.querySelector('.day').textContent = pretty(u.date, state.lang);
     if (u.date === tomorrow()) {
       li.classList.add('due-soon');
@@ -447,14 +470,14 @@ function renderTimeline() {
     tag.textContent = (u.kind === 'cancel' ? T('tag.leak') : T('tag.chosen')) + (u.repeat ? ` · ${T('days.repeat')}` : '');
     tag.classList.add(u.kind === 'cancel' ? 'tag-leak' : 'tag-chosen');
     li.querySelector('input').addEventListener('change', (e) => {
-      if (e.target.checked) state.reminded.add(u.key);
-      else state.reminded.delete(u.key);
-      els.icsDays.hidden = !state.upcoming.some((x) => state.reminded.has(x.key));
+      if (e.target.checked) state.reminded.add(u.id);
+      else state.reminded.delete(u.id);
+      els.icsDays.hidden = !state.upcoming.some((x) => state.reminded.has(x.id));
     });
     els.timeline.appendChild(li);
   }
   els.daysEmpty.hidden = rows.length > 0;
-  els.icsDays.hidden = !rows.some((x) => state.reminded.has(x.key));
+  els.icsDays.hidden = !rows.some((x) => state.reminded.has(x.id));
   updateCounts();
 }
 
@@ -479,7 +502,7 @@ els.icsLeaks.addEventListener('click', () => {
 
 els.icsDays.addEventListener('click', () => {
   const items = visibleUpcoming()
-    .filter((u) => state.reminded.has(u.key))
+    .filter((u) => state.reminded.has(u.id))
     .map((u) => ({ merchant: u.merchant, date: u.date, isEstimate: u.isEstimate }));
   downloadIcs(remindersIcs(items));
 });
@@ -552,9 +575,13 @@ els.lang.addEventListener('change', (e) => applyLang(e.target.value));
 // A share line with the number and the count, and nothing else: no merchant,
 // no bank, no date.
 els.share.addEventListener('click', async () => {
-  const total = state.leaks.reduce((sum, c) => sum + (state.ticked.has(c.key) ? 0 : c.rupeesPerMonth), 0);
-  const count = state.leaks.filter((c) => !state.ticked.has(c.key)).length;
-  const line = T(count === 1 ? 'share.lineOne' : 'share.line', { amount: rupees(total), count });
+  const open = state.leaks.filter((c) => !state.ticked.has(c.key));
+  const proven = open.filter((c) => !c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const check = open.filter((c) => c.unproven).reduce((sum, c) => sum + c.rupeesPerMonth, 0);
+  const count = open.length;
+  const line =
+    T(count === 1 ? 'share.lineOne' : 'share.line', { amount: rupees(proven), count }) +
+    (check ? ` ${T('share.lineCheck', { amount: rupees(check) })}` : '');
   const label = els.share.querySelector('span');
   try {
     await navigator.clipboard.writeText(line);
@@ -636,7 +663,7 @@ els.go.addEventListener('click', () => {
   state.chargeCount = charges.length;
   state.ticked = new Set();
   state.kept = new Set();
-  state.reminded = new Set(plan.upcoming.map((u) => u.key));
+  state.reminded = new Set(plan.upcoming.map((u) => u.id));
   state.shown = 0;
 
   render(plan);

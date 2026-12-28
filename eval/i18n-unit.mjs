@@ -76,5 +76,9 @@ const used = [...page.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
 const missingHi = used.filter((k) => !/[\u0900-\u097F]/.test(t('hi', k)) && t('hi', k) === t('en', k));
 check("page: every marked string has a Hindi version", used.length > 20 && missingHi.length === 0, missingHi.join(", "));
 
+// The label on a dated bill is built in the reader's language, not glued on in English.
+check('hindi: the expected label is in Hindi', /[\u0900-\u097F]/.test(t('hi', 'label.expected', { rough: 'x' })) && !/expected/.test(t('hi', 'label.expected', { rough: 'x' })), t('hi', 'label.expected', { rough: 'x' }));
+check('hindi: the possible-amount label is in Hindi', !/\/mo\b/.test(t('hi', 'amount.possible', { amount: '\u20b91,499' })), t('hi', 'amount.possible', { amount: '\u20b91,499' }));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
