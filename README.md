@@ -104,7 +104,7 @@ There is no build step. The repository is the site: `index.html` at the root is 
 | Spend cannot pass the cap | set `CHHUTTA_CAP=0.5` and make a call | refused before the request |
 | Every leak gets a card, and the number equals the cards | `node eval/plan-unit.mjs` | 107 checks, 0 failed |
 | Hindi says the same numbers as English | `node eval/i18n-unit.mjs` | 22 checks, 0 failed |
-| The page works end to end, in both languages | `node eval/e2e-ui.mjs` (needs `puppeteer-core`) | 87 checks, 0 failed |
+| The page works end to end, in both languages | `node eval/e2e-ui.mjs` (needs `puppeteer-core`) | 89 checks, 0 failed |
 | The speech routes cannot be drained | `node eval/limits-unit.mjs` | 20 checks, 0 failed |
 
 These numbers come from fixtures this project wrote. They are not a measurement on real bank messages, and they are not a claim about accuracy on a real inbox.

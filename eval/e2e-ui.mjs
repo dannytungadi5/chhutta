@@ -372,6 +372,22 @@ try {
   const due = await st.$$eval('#timeline .due-chip', (els) => els.map((e) => e.textContent.trim()));
   check('next 30 days: a debit due tomorrow is marked', due.includes('due tomorrow'), JSON.stringify(due));
 
+  // A tab left open must not keep yesterday's answer about the warning: the
+  // list redraws when the reader comes back, and a timer is set for the next
+  // cutoff moment.
+  const nextCutoff = await page.evaluate(() => document.body.dataset.nextCutoff || '');
+  check('next 30 days: a cutoff wake-up is scheduled', !!nextCutoff && Date.parse(nextCutoff) > Date.now(), nextCutoff);
+  const redrawn = await page.evaluate(async () => {
+    const row = document.querySelector('#timeline .day-row .day');
+    if (!row) return { ok: false };
+    row.textContent = 'STALE';
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 400));
+    return { ok: (document.querySelector('#timeline .day-row .day') || {}).textContent !== 'STALE' };
+  });
+  check('next 30 days: coming back to the tab redraws the rows', redrawn.ok);
+
   /* ---------- 390 px ---------- */
   await st.setViewport({ width: 390, height: 844 });
   await st.goto(`${BASE}/?demo=1`, { waitUntil: 'domcontentloaded' });

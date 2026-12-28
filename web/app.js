@@ -534,7 +534,38 @@ function renderTimeline() {
   els.daysEmpty.hidden = rows.length > 0;
   els.icsDays.hidden = !rows.some((x) => state.reminded.has(x.id));
   updateCounts();
+  scheduleLateRefresh();
 }
+
+// The warning depends on the clock, so a tab left open would keep an old
+// answer. Two things keep it honest: the next cutoff moment wakes the list up
+// by itself, and coming back to the tab redraws it.
+let lateTimer = null;
+function scheduleLateRefresh() {
+  if (lateTimer) {
+    clearTimeout(lateTimer);
+    lateTimer = null;
+  }
+  const now = Date.now();
+  const moments = state.upcoming
+    .map((u) => {
+      const lead = u.isEstimate ? 3 : 2;
+      const day = new Date(Date.parse(`${u.date}T00:00:00Z`) - lead * 86400000).toISOString().slice(0, 10);
+      return new Date(`${day}T09:00:00`).getTime();
+    })
+    .filter((t) => t > now)
+    .sort((a, b) => a - b);
+  document.body.dataset.nextCutoff = moments.length ? new Date(moments[0]).toISOString() : '';
+  if (!moments.length) return;
+  // Timers cap out around 24.8 days; a later wake-up just re-renders early and
+  // schedules again.
+  const delay = Math.min(moments[0] - now + 1000, 2147483000);
+  lateTimer = setTimeout(() => renderTimeline(), delay);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !els.result.hidden) renderTimeline();
+});
 
 /* ---------- calendar files ---------- */
 
