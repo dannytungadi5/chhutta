@@ -6,7 +6,7 @@ Paste three months of bank and UPI messages. Chhutta gives you one number (rupee
 
 Built for the Sarvam Year-End Hackathon, track **Save More Money**.
 
-Live: <https://chhutta.pages.dev/> · Explainer page: <https://chhutta.pages.dev/landing> · Repo: <https://github.com/dannytungadi5/chhutta>
+Live: <https://chhutta.pages.dev/> · Explainer page: <https://chhutta.pages.dev/landing> · Repo: <https://github.com/dannytungadi5/chhutta> · Demo video: <https://www.youtube.com/shorts/eu2ZevgLd7E>
 
 ---
 
